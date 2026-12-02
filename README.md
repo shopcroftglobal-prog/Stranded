@@ -3,6 +3,14 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 35: merchant ship, night raiders, rides, Dash and baby dragons
+
+- **Merchant ship**: a travelling shop lands near your home (or ship) for 4 minutes, every 25 minutes of real time. The top right shows when it comes next. It sells rare things (Dragon scales, Star shards, Moon pearls, Lucky crates, Gems, Saddles, Box locks...) and pays double for one kind of thing each visit.
+- **Night raiders**: at night (in a storm on worlds with no night) small gangs sneak in and steal from your Storage boxes. Catch them before they get away to get your things back. A **Box lock** (bag: 1 Metal sheet, 1 Gold makes 2) keeps them out; Spike traps and Buddy on guard help too.
+- **Rides**: every world has its own creature: Sand lizard (Mars), Moon goat, Ice whale (Europa), Ember goat (Proxima b), Sea glider (TRAPPIST-1e), Rock beetle (LHS 1140 b), Glass deer, Tide turtle and Ring bird. Feed it its favourite food a few times to tame it, make a **Saddle** (3 Metal sheets, 4 Rock), then Use it to climb on. Runners are fast, goats jump high, whales, gliders and birds float down slowly.
+- **Dash, the rival pilot**: every few minutes Dash lands, points at a fallen cargo pod (a gold light in the sky) and races you to it. Get there first for coins, a Gem and more.
+- **Baby dragons**: beat a world's dragon to get its egg (always the first time). Put it in the nest on the book's Dragons page; it hatches after 10 minutes of play. Baby dragons fly with you and puff flames at creatures. Collect all nine.
+
 ## New in Version 34: jobs, big bosses, Buddy and lucky crates
 
 - **Jobs** (book, B, first page): a **daily visit** gift that grows every day you come back in a row (day 7 gives 2 Gems and a Lucky crate, then it repeats; miss a day and it starts again), three **daily jobs** (now also "Dig 50 Ice", "Win a Star Kart race", "Cook 3 meals" and more) and three bigger **weekly jobs** that change every Monday (each pays coins and a Gem; all three pay 400 coins, 2 Gems and a Lucky crate).

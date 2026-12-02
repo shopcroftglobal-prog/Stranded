@@ -14,6 +14,11 @@ import { createHooks } from './hooks.js';
 import { createQuests, dailyQuests, weeklyJobs, weekEndsIn, streakInfo, streakGift, questText, questCoins, BADGES } from './quests.js';
 import { createRobot, robotInfo, ROBOT_BUILD, ROBOT_LEVELS, JOBS as ROBOT_JOBS, packCap, packCount, hasRobot } from './robot.js';
 import { createCrates, CRATE_COINS } from './crates.js';
+import { createMounts } from './mounts.js';
+import { createMerchant } from './merchant.js';
+import { createRaiders } from './raiders.js';
+import { createRival } from './rival.js';
+import { createHatchery } from './hatchery.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
 import { hash3 } from './noise.js';
@@ -237,7 +242,7 @@ function setupWorld(save, arriving = false) {
   world = new World(look, inCamp ? 777 : undefined);
   if (!inCamp) world.decorate = decorateVillages;
   if (typeof vill !== 'undefined') { vill.clear(); herd.clear(); signs.clear(); sling.clear(); }
-  if (typeof robot !== 'undefined') robot.reset();
+  if (typeof robot !== 'undefined') { robot.reset(); for (const f of resetHooks) f(); }
   if (inCamp || team) { const set0 = world.set.bind(world); world.set = (x, y, z, id, rec = true) => { set0(x, y, z, id, rec); if (rec && friends) friends.blockChanged(x, y, z, id); }; }
   state = save ? Object.assign(freshState(), save.state) : freshState();
   homeLv = 0; homeT = 0;
@@ -632,8 +637,9 @@ function drink(item) {
 function updateFx(dt) {
   const fx = state.fx || {};
   if (!panelOpen()) for (const k in fx) { if (fx[k] > 0) { fx[k] -= dt; if (fx[k] <= 0) { delete fx[k]; toast(`${FX_NAMES[k]} wore off.`); } } }
-  player.speedMul = fx.speed > 0 ? 1.5 : 1;
-  player.jumpMul = fx.jump > 0 ? 1.45 : 1;
+  const ride = typeof mounts !== 'undefined' && mounts.riding ? mounts.ride() : null;
+  player.speedMul = (fx.speed > 0 ? 1.5 : 1) * (ride ? ride.speed : 1);
+  player.jumpMul = (fx.jump > 0 ? 1.45 : 1) * (ride ? ride.jump : 1);
   if (fx.night > 0) { amb.intensity = Math.max(amb.intensity, 1.3); nightCover.material.opacity *= 0.25; }
 }
 function renderBrew() {
@@ -752,6 +758,21 @@ const frameHooks = [];
 const startHooks = [];     // things to do when you start playing     // more things to update every frame while you play
 const extraTabs = [];      // more pages in the book: { id, label(), render(sum, list) }
 const robot = createRobot(G, adv);
+const useHooks = [];       // Use (right click) on new things: return true when handled
+const hintHooks = [];      // words under the crosshair for new things you stand next to
+const statusHooks = [];    // one line of news under the bars (merchant ship, cargo race...)
+const resetHooks = [];     // clear things when you change worlds
+G.renderBook = () => renderBook();
+const mounts = createMounts(G, adv), merchant = createMerchant(G, adv), raiders = createRaiders(G, adv), rival = createRival(G, adv), hatchery = createHatchery(G, adv);
+G.onDragon = (w) => hatchery.onDragon(w);
+killHooks.push((e) => raiders.onKill(e));
+frameHooks.push((dt) => { if (inCamp || team) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
+frameHooks.push((dt) => { if (!inCamp) hatchery.update(dt); });
+useHooks.push(() => mounts.use(), () => merchant.use());
+hintHooks.push(() => merchant.hint(), () => mounts.hint());
+statusHooks.push(() => rival.status(), () => merchant.status());
+resetHooks.push(() => { mounts.clear(); merchant.reset(); raiders.reset(); rival.reset(); });
+extraTabs.push({ id: '_dragons', label: () => 'Dragons', render: (sum, L) => hatchery.render(sum, L) });
 extraTabs.push({ id: '_robot', label: () => hasRobot() ? `Buddy${packCount() ? ` (${packCount()})` : ''}` : 'Buddy', render: renderRobot });
 function needWords(need, coins) { return [...Object.entries(need).map(([k, n]) => `<span class="${has(k) >= n ? '' : 'need'}">${n} ${ITEMS[k].name}</span>`), coins ? `<span class="${profile.coins >= coins ? '' : 'need'}">${coins} coins</span>` : ''].filter(Boolean).join(', '); }
 const canPay = (need, coins) => Object.entries(need).every(([k, n]) => has(k) >= n) && profile.coins >= (coins || 0);
@@ -1803,6 +1824,8 @@ function openSupply() {
 function useAction() {
   if (launchT >= 0) return;
   if (mach.riding()) { mach.getOff(); return; }
+  if (!inCamp && !team) for (const f of useHooks) if (f()) return;
+  if (state.hotbar[state.sel] === 'lock' && has('lock') && raiders.useLock(hit)) return;
   { const h = state.hotbar[state.sel];
     if (h && has(h) > 0 && ITEMS[h].hold && !(aim && aim.t < 4 && (!hit || aim.t < hit.t))) {
       if (h === 'rod') { mach.useRod(rayO, fwd, hit); return; }
@@ -1951,7 +1974,7 @@ function frame(filmDt, noDraw) {
   }
 
   // camera
-  camera.position.set(player.pos.x, player.pos.y + EYE + (player.rover ? 0.35 : 0), player.pos.z);
+  camera.position.set(player.pos.x, player.pos.y + EYE + (player.rover ? 0.35 : 0) + (mounts.riding ? 1.1 : 0), player.pos.z);
   if (launchT >= 0 && shipMesh) {
     // watch the ship go
     const target = shipMesh.position.clone().add(new THREE.Vector3(4.5, 2.5, 2.5));
@@ -2007,6 +2030,7 @@ function frame(filmDt, noDraw) {
     else if (!b.breakable) txt += ' · too hard to dig';
     $('target').innerHTML = says(txt);
   } else { outline.visible = false; $('target').textContent = ''; }
+  if (playing && !inCamp && !team) for (const f of hintHooks) { const h = f(); if (h) { $('target').textContent = h; outline.visible = false; break; } }
   updateDig(dt);
 
   // ship launch
@@ -2094,6 +2118,8 @@ function frame(filmDt, noDraw) {
 // ---------------- status: health, air, coins, wave, lost bag ----------------
 let statusT = 0;
 function renderStatus() {
+  { const line = playing && !inCamp && !team ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '';
+    $('newsLine').textContent = line; $('newsLine').classList.toggle('hide', !line); }
   { const bb = $('bossBar'), e = playing && adv.enemies.find(x => (x.boss || x.mini) && x.hp > 0);
     bb.classList.toggle('hide', !e);
     if (e) { $('bossName').textContent = e.name; $('bossFill').style.width = `${Math.max(0, e.hp / e.max * 100)}%`; } }
@@ -2731,7 +2757,7 @@ function updateBody(dt) {
   if (!show) return;
   const rig = body.userData.rig;
   const sp = Math.hypot(player.vel.x, player.vel.z);
-  body.position.set(player.pos.x, player.pos.y + (player.rover ? 0.45 : 0), player.pos.z);
+  body.position.set(player.pos.x, player.pos.y + (player.rover ? 0.45 : 0) + (mounts.riding ? 1.1 : 0), player.pos.z);
   body.rotation.y = player.yaw + Math.PI;
   animate(body, clock.elapsedTime, player.rover ? 0 : Math.min(1, sp / 4));
   // what is in your hand: your weapon when fighting, your best digging tool the rest of the time
@@ -2891,6 +2917,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 
 // hooks for automated testing and screenshots
 window.__game = {
+  mounts, merchant, raiders, rival, hatchery,
   signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
@@ -2917,7 +2944,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V34');
+  tmVisit('V35');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

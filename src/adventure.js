@@ -439,6 +439,7 @@ export function createAdventure(G) {
       items.scale = 1;
       if (!again) items.trophy = 1;
       note(id, 'dragon');
+      if (G.onDragon) G.onDragon(id, again);
       lines.unshift(`You beat the ${DRAGONS[id].name}!`);
       if (!again) lines.push('Use the Dragon scale to make a stronger engine and fly to new stars.');
     }
@@ -623,7 +624,7 @@ export function createAdventure(G) {
       const ud = e.m.userData;
       let moving = 0;
       // a Shelter (home level 2) keeps night creatures out
-      if (!e.wave && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
+      if (!e.wave && !e.raider && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
       if (e.hidden > 0) {
         e.hidden -= dt;
         if (e.hidden <= 0) { e.m.visible = true; G.shake(0.4); sfx.roar(); for (let k = 0; k < 10; k++) burst(e.pos.x + (rnd() - 0.5) * 3, e.pos.y + 1, e.pos.z + (rnd() - 0.5) * 3, 0xbfe3f5); }
@@ -657,7 +658,8 @@ export function createAdventure(G) {
           if (e.aggro && dMe > 28) e.aggro = false;
           if (e.aggro) moving = moveWalker(e, dt, me, keep);
           else { const h = e.camp; const dh = Math.hypot(h.x - e.pos.x, h.z - e.pos.z); moving = dh > 2.5 ? moveWalker(e, dt, V(h.x, h.y, h.z), 1.5) : 0; if (!moving) e.m.rotation.y += dt * 0.3; }
-        } else moving = moveWalker(e, dt, me, keep);
+        } else if (e.goal) { const gl = e.goal(e); moving = moveWalker(e, dt, gl, gl === me ? keep : 0.4); }
+        else moving = moveWalker(e, dt, me, keep);
       }
       // spike traps hurt creatures that walk on them
       if (!e.flies && !e.boss) {
@@ -694,8 +696,8 @@ export function createAdventure(G) {
       if (e.glow > 0) e.glow -= dt;
       // keep them near you
       // stuck in a hole (or up on a ledge) right next to you where nobody can reach: hop out nearby
-      if (!e.flies && !e.boss && Math.abs(dy) > 1.8 && flat < 8) { e.low = (e.low || 0) + dt; if (e.low > 3) { const s2 = ringSpot(4, 7); e.pos.set(s2.x, s2.y, s2.z); e.vy = 0; e.low = 0; burst(s2.x, s2.y + 0.5, s2.z, 0xd8c8b0); } } else e.low = 0;
-      if (flat > 45 && !e.camp) { e.far += dt; if (e.far > 6) { const s = ringSpot(14, 20); e.pos.set(s.x, s.y, s.z); e.far = 0; } } else e.far = 0;
+      if (!e.flies && !e.boss && !e.raider && Math.abs(dy) > 1.8 && flat < 8) { e.low = (e.low || 0) + dt; if (e.low > 3) { const s2 = ringSpot(4, 7); e.pos.set(s2.x, s2.y, s2.z); e.vy = 0; e.low = 0; burst(s2.x, s2.y + 0.5, s2.z, 0xd8c8b0); } } else e.low = 0;
+      if (flat > 45 && !e.camp && !e.raider) { e.far += dt; if (e.far > 6) { const s = ringSpot(14, 20); e.pos.set(s.x, s.y, s.z); e.far = 0; } } else e.far = 0;
       e.m.position.copy(e.pos);
       if (e.boss) animate(e.m, t, moving); else animateEnemy(e.m, t, moving);
       const pulse = e.glow > 0 ? 1 + Math.min(1, e.glow) * 0.08 : 1;

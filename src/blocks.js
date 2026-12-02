@@ -437,3 +437,17 @@ RECIPES.push(
   { out: 'sign', n: 2, need: { sheet: 1 }, note: 'Place it, then write a few words on it. Everyone near it can read them.' },
   { out: 'sling', n: 1, need: { sheet: 1, iron: 1 }, note: 'Hold it and Use to shoot Rock at monsters from far away. Each shot uses 1 Rock.', once: true },
 );
+
+// ---------------------------------------------------------------- Version 35: rides, locks, eggs
+Object.assign(ITEMS, {
+  saddle: { name: 'Saddle', note: 'Keep it in your bag to ride a tamed creature.' },
+  lock: { name: 'Box lock', note: 'Use it on a Storage box. Night raiders cannot open a locked box.' },
+  treat: { name: 'Pet treat' },
+  egg_mars: { name: 'Dust dragon egg', egg: 'mars' }, egg_moon: { name: 'Crater dragon egg', egg: 'moon' }, egg_europa: { name: 'Ice dragon egg', egg: 'europa' },
+  egg_proxima: { name: 'Red sun dragon egg', egg: 'proxima' }, egg_trappist1e: { name: 'Sea dragon egg', egg: 'trappist1e' }, egg_lhs1140b: { name: 'Stone dragon egg', egg: 'lhs1140b' },
+  egg_glass: { name: 'Crystal dragon egg', egg: 'glass' }, egg_tide: { name: 'Wave dragon egg', egg: 'tide' }, egg_ring: { name: 'Gold dragon egg', egg: 'ring' },
+});
+RECIPES.push(
+  { out: 'saddle', n: 1, need: { sheet: 3, rock: 4 }, note: 'Lets you ride a creature you have tamed. Use it next to the creature.', once: true },
+  { out: 'lock', n: 2, need: { sheet: 1, gold: 1 }, note: 'Use it on a Storage box to lock it. Night raiders cannot open locked boxes.' },
+);

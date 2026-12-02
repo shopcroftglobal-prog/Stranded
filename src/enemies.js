@@ -192,3 +192,5 @@ export function animateEnemy(m, t, moving) {
     rig.body.position.y = 0.4 + Math.sin(t * 4) * 0.1;
   }
 }
+
+export { box as pixelBox, at as pixelAt };
