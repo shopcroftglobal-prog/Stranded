@@ -11,7 +11,9 @@ const LOOKS = { suit: { sand: 0, sea: 100, sun: 100, berry: 250, frost: 250, lim
   gold: { all: true }, dragon: { dragon: true }, star: { galaxy: true } }, rover: { sun: 0, sea: 150, berry: 150 } };
 import { createPets, caughtPets, PET_GIFTS } from './pets.js';
 import { createHooks } from './hooks.js';
-import { createQuests, dailyQuests, questText, questCoins, BADGES } from './quests.js';
+import { createQuests, dailyQuests, weeklyJobs, weekEndsIn, streakInfo, streakGift, questText, questCoins, BADGES } from './quests.js';
+import { createRobot, robotInfo, ROBOT_BUILD, ROBOT_LEVELS, JOBS as ROBOT_JOBS, packCap, packCount, hasRobot } from './robot.js';
+import { createCrates, CRATE_COINS } from './crates.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
 import { hash3 } from './noise.js';
@@ -235,6 +237,7 @@ function setupWorld(save, arriving = false) {
   world = new World(look, inCamp ? 777 : undefined);
   if (!inCamp) world.decorate = decorateVillages;
   if (typeof vill !== 'undefined') { vill.clear(); herd.clear(); signs.clear(); sling.clear(); }
+  if (typeof robot !== 'undefined') robot.reset();
   if (inCamp || team) { const set0 = world.set.bind(world); world.set = (x, y, z, id, rec = true) => { set0(x, y, z, id, rec); if (rec && friends) friends.blockChanged(x, y, z, id); }; }
   state = save ? Object.assign(freshState(), save.state) : freshState();
   homeLv = 0; homeT = 0;
@@ -710,6 +713,7 @@ function landAgain() {
 const nightCover = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }));
 nightCover.renderOrder = -9; scene.add(nightCover);
 let shakeAmt = 0;
+const extraPanels = [];    // panels that new modules add (joined to the list below)
 const G = {
   THREE, scene, camera, sfx, Cloud, bits, flames, smoke, sun, hemi, amb, nightCover,
   get world() { return world; }, get player() { return player; }, get state() { return state; }, get look() { return look; }, get sky() { return sky; },
@@ -729,6 +733,8 @@ const G = {
   hearts: (x, y, z) => bits.burst(x - 0.5, y - 0.5, z - 0.5, [new THREE.Color(0xff6a9a), new THREE.Color(0xffb0cc)]),
   touch: TOUCH, splash: (x, y, z) => bits.burst(x - 0.5, y - 0.3, z - 0.5, [new THREE.Color(0x9ad8f0), new THREE.Color(0xffffff)]),
   track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  addPanel: (id) => { extraPanels.push(id); }, robotOwnsBuddy: true,
+  onKill: (e) => { for (const f of killHooks) f(e); },
   home: () => ({ at: !!state.flag && atHome(state, player.pos), lv: homeLv, flag: state.flag, inside: (x, z) => !!state.flag && Math.abs(x - state.flag.x - 0.5) <= HOME_R + 0.5 && Math.abs(z - state.flag.z - 0.5) <= HOME_R + 0.5 }),
 };
 let homeLv = 0;
@@ -741,6 +747,31 @@ const herd = createHerd(G);
 const signs = createSigns(G);
 const land = createLandMap(G);
 const sling = createSling(G, adv);
+const killHooks = [];
+const frameHooks = [];
+const startHooks = [];     // things to do when you start playing     // more things to update every frame while you play
+const extraTabs = [];      // more pages in the book: { id, label(), render(sum, list) }
+const robot = createRobot(G, adv);
+extraTabs.push({ id: '_robot', label: () => hasRobot() ? `Buddy${packCount() ? ` (${packCount()})` : ''}` : 'Buddy', render: renderRobot });
+function needWords(need, coins) { return [...Object.entries(need).map(([k, n]) => `<span class="${has(k) >= n ? '' : 'need'}">${n} ${ITEMS[k].name}</span>`), coins ? `<span class="${profile.coins >= coins ? '' : 'need'}">${coins} coins</span>` : ''].filter(Boolean).join(', '); }
+const canPay = (need, coins) => Object.entries(need).every(([k, n]) => has(k) >= n) && profile.coins >= (coins || 0);
+function renderRobot(sum, L) {
+  const add = (html, btn, fn, dis) => { const row = document.createElement('div'); row.className = 'quest'; row.innerHTML = `<div>${html}</div><div></div>`; if (btn) { const b = document.createElement('button'); b.textContent = btn; b.disabled = !!dis; b.onclick = () => { fn(); renderBook(); }; row.appendChild(b); } L.appendChild(row); };
+  if (!hasRobot()) {
+    sum.textContent = 'Buddy is a little helper robot. It digs ore for you, carries what it digs, and guards your home. Build it here, or win wave 20 on any world and it joins you for free.';
+    add(`<b>Build Buddy</b><br><small class="sub">Needs ${needWords(ROBOT_BUILD.need, ROBOT_BUILD.coins)}</small>`, 'Build', () => { if (robot.build()) renderStatus(); }, !canPay(ROBOT_BUILD.need, ROBOT_BUILD.coins));
+    return;
+  }
+  const r = robotInfo(), lvl = ROBOT_LEVELS[r.lv], nx = ROBOT_LEVELS[r.lv + 1];
+  sum.textContent = `${lvl.name} (level ${r.lv} of 5). ${lvl.note} Pick a job for Buddy below.`;
+  for (const [k, j] of Object.entries(ROBOT_JOBS)) add(`<b>${j.name}</b>${r.job === k ? ' ✓' : ''}<br><small class="sub">${j.note}</small>`, r.job === k ? 'On' : 'Pick', () => robot.setJob(k), r.job === k);
+  const pk = Object.entries(r.pack).filter(([, n]) => n > 0);
+  add(`<b>Buddy's pack</b> ${packCount()} of ${packCap()}<br><small class="sub">${pk.length ? pk.map(([k, n]) => `<img src="${icon(k)}" style="width:18px;vertical-align:middle;image-rendering:pixelated" alt=""> ${n} ${ITEMS[k].name}`).join(', ') : 'Empty. Set Buddy to Dig and it fills up.'}</small>`, 'Take everything', () => { const got = robot.takeAll(); if (got.length) toast(`From Buddy: ${got.join(', ')}`); }, !pk.length);
+  if (nx) add(`<b>Upgrade to ${nx.name}</b><br><small class="sub">${nx.note} Needs ${needWords(nx.need, nx.coins)}</small>`, 'Upgrade', () => { if (robot.upgrade()) renderStatus(); }, !canPay(nx.need, nx.coins));
+  else add('<b>Buddy is fully upgraded.</b> <small class="sub">Star Buddy is as good as it gets.</small>');
+}
+const coinIcon = (() => { try { return itemIcon('coin'); } catch (e) { return ''; } })();
+const crates = createCrates({ has: (k) => has(k), take: (k, n) => take(k, n), give: (k, n, q) => give(k, n, q), icon: (k) => icon(k), sfx, addPanel: G.addPanel, openPanel: (id) => openPanel(id), closePanels: () => closePanels(), writeSave: () => writeSave(), coinIcon, track: (e) => G.track(e), points: (n) => G.points && G.points(n) });
 function renderLand() { land.render($('landCanvas')); $('landSub').textContent = `The ground you have explored on ${look.planet.name}. North is up. Showing ${Math.round(256 / land.zoom)} by ${Math.round(256 / land.zoom)} blocks.`; }
 
 function banner(title, sub) {
@@ -1238,20 +1269,46 @@ let bookWorld = null;
 function renderBook() {
   const ids = WORLD_ORDER.filter(id => profile.visited[id]);
   if (!bookWorld || (!ids.includes(bookWorld) && bookWorld[0] !== '_')) bookWorld = '_quests';
-  const dq = dailyQuests(), ready = dq.quests.filter(q => q.have >= q.need && !q.claimed).length;
-  $('bookTabs').innerHTML = [['_quests', `Daily quests${ready ? ` (${ready}!)` : ''}`], ['_final', profile.galaxyDone ? 'Final mission ✓' : 'Final mission'], ['_badges', 'Badges'], ['_shop', 'Shop'], ['_pets', 'Pets'], ['_looks', 'Looks'], ['_treasures', `Treasures (${treasures ? treasures.total() : 0}/${ALL_COUNT})`], ...ids.map(id => [id, planetById(id).name])]
+  const dq = dailyQuests(), wk = weeklyJobs(), ready = dq.quests.filter(q => q.have >= q.need && !q.claimed).length + wk.quests.filter(q => q.have >= q.need && !q.claimed).length + (streakInfo().ready ? 1 : 0);
+  const xt = extraTabs.filter(x => !x.show || x.show());
+  $('bookTabs').innerHTML = [['_quests', `Jobs${ready ? ` (${ready}!)` : ''}`], ...xt.map(x => [x.id, x.label()]), ['_final', profile.galaxyDone ? 'Final mission ✓' : 'Final mission'], ['_badges', 'Badges'], ['_shop', 'Shop'], ['_pets', 'Pets'], ['_looks', 'Looks'], ['_treasures', `Treasures (${treasures ? treasures.total() : 0}/${ALL_COUNT})`], ...ids.map(id => [id, planetById(id).name])]
     .map(([id, n]) => `<button class="${id === bookWorld ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');
   $('bookTabs').querySelectorAll('button').forEach(b => b.onclick = () => { bookWorld = b.dataset.w; renderBook(); });
+  const xtab = xt.find(x => x.id === bookWorld);
+  if (xtab) { $('bookList').innerHTML = ''; xtab.render($('bookSum'), $('bookList')); return; }
   if (bookWorld === '_quests') {
-    $('bookSum').textContent = `Three new quests every day. Finish all three for a bonus: 100 coins, a Gem and a Fuel cell. You have ${profile.coins} coins.`;
-    $('bookList').innerHTML = '';
-    dq.quests.forEach((q, i) => {
+    $('bookSum').textContent = `Come back every day for a bigger gift. Three new daily jobs every day, three big weekly jobs every Monday. You have ${profile.coins} coins.`;
+    const L = $('bookList'); L.innerHTML = '';
+    // daily visit streak
+    const st = streakInfo();
+    const head = (t) => { const h = document.createElement('h3'); h.className = 'jobHead'; h.textContent = t; L.appendChild(h); };
+    head(`Daily visit: ${st.ready ? `day ${st.next} is ready!` : `day ${st.n} in a row`}${st.best > 1 ? ` · best ${st.best}` : ''}`);
+    const cal = document.createElement('div'); cal.className = 'streak';
+    const base = Math.floor(((st.ready ? st.next : st.n) - 1) / 7) * 7;
+    for (let d = 1; d <= 7; d++) {
+      const n = base + d, g = streakGift(n), got = n <= st.n && !(st.ready && n >= st.next) || (!st.ready && n <= st.n), now = st.ready && n === st.next;
+      const c = document.createElement('div'); c.className = 'sday' + (got ? ' got' : '') + (now ? ' now' : '') + (d === 7 ? ' big' : '');
+      c.innerHTML = `<b>Day ${n}</b><span>${g.coins} coins</span>${Object.entries(g.items).map(([k, v]) => `<span><img src="${icon(k)}" alt="">${v}</span>`).join('')}`;
+      cal.appendChild(c);
+    }
+    L.appendChild(cal);
+    if (st.ready) { const b = document.createElement('button'); b.textContent = `Open day ${st.next} gift`; b.className = 'jobClaim'; b.onclick = () => { const r = quests.claimStreak(); if (r) { banner(`Daily visit: day ${r.n}!`, `+${r.coins} coins${Object.keys(r.items).length ? ', ' + Object.entries(r.items).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ') : ''}. Come back tomorrow for more.`); writeSave(); } renderBook(); }; L.appendChild(b); }
+    else { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Come back tomorrow to keep your streak. Miss a day and it starts again at day 1.'; L.appendChild(p); }
+    const rows = (list, weekly) => list.quests.forEach((q, i) => {
       const row = document.createElement('div'); row.className = 'quest' + (q.claimed ? ' done' : '');
-      row.innerHTML = `<div>${questText(q)} <small class="sub">${questCoins(q)} coins</small></div><div class="qbar"><i style="width:${q.have / q.need * 100}%"></i></div>`;
+      row.innerHTML = `<div>${questText(q, weekly)} <small class="sub">${questCoins(q, weekly)} coins${weekly ? ' + a Gem' : ''}</small></div><div class="qbar"><i style="width:${q.have / q.need * 100}%"></i></div>`;
       const btn = document.createElement('button'); btn.textContent = q.claimed ? 'Done' : q.have >= q.need ? 'Claim' : `${q.have}/${q.need}`;
-      btn.disabled = q.claimed || q.have < q.need; btn.onclick = () => { quests.claim(i); renderBook(); };
-      row.appendChild(btn); $('bookList').appendChild(row);
+      btn.disabled = q.claimed || q.have < q.need; btn.onclick = () => { if (weekly) quests.claimWeek(i); else quests.claim(i); renderBook(); };
+      row.appendChild(btn); L.appendChild(row);
     });
+    head('Daily jobs · all three: +100 coins, a Gem and a Fuel cell');
+    rows(dq, false);
+    const left = weekEndsIn(), dd = Math.floor(left / 86400000), hh = Math.floor(left / 3600000) % 24;
+    head(`Weekly jobs · new ones in ${dd ? `${dd} day${dd > 1 ? 's' : ''} ` : ''}${hh} hour${hh === 1 ? '' : 's'} · all three: +400 coins, 2 Gems, a Lucky crate`);
+    rows(wk, true);
+    const cr = document.createElement('div'); cr.className = 'quest';
+    cr.innerHTML = `<div><img src="${icon('crate')}" style="width:24px;vertical-align:middle;image-rendering:pixelated" alt=""> Lucky crates: ${has('crate')}</div><div></div>`;
+    const ob = document.createElement('button'); ob.textContent = 'Open crates'; ob.onclick = () => crates.open(); cr.appendChild(ob); L.appendChild(cr);
     return;
   }
   if (bookWorld === '_shop') {
@@ -1273,6 +1330,7 @@ function renderBook() {
     else if (sh.engine < 3) rows.push({ name: 'Star engine (ship)', note: 'Reach TRAPPIST-1e and LHS 1140 b.', cost: 3500, buy: () => { sh.engine = 3; } });
     rows.push({ name: '3 Fuel cells', note: 'Fuel for flying between worlds.', cost: 90, buy: () => { give('fuelcell', 3, true); } });
     rows.push({ name: 'Gem', note: 'Rare and shiny. The Trader pays well, and some upgrades need it.', cost: 150, buy: () => { give('gem', 1, true); } });
+    rows.push({ name: 'Lucky crate', note: 'Spin for a prize. Everything inside can also be won by playing.', cost: CRATE_COINS, buy: () => { give('crate', 1, true); setTimeout(() => crates.open(), 50); } });
     for (const r of rows) {
       const row = document.createElement('div'); row.className = 'quest' + (r.cost == null ? ' done' : '');
       row.innerHTML = `<div>${r.name} <small class="sub">${r.note}</small></div><div><small class="sub">${r.cost == null ? 'Maxed' : r.cost + ' coins'}</small></div>`;
@@ -1384,6 +1442,7 @@ function renderBook() {
 // ---------------- panels and pointer lock ----------------
 let dragMode = false, lockFails = 0;
 const panels = ['signPanel', 'landPanel', 'villagePanel', 'brewPanel', 'stovePanel', 'prizePanel', 'teamPanel', 'setPanel', 'chatPanel', 'giftPanel', 'buildPanel', 'homePanel', 'adPanel', 'rigPanel', 'bag', 'shipPanel', 'pause', 'win', 'title', 'beaconPanel', 'forgePanel', 'boxPanel', 'shopPanel', 'mapPanel', 'bookPanel', 'fallPanel', 'rewardPanel', 'travel', 'fbPanel'];
+panels.push(...extraPanels); extraPanels.push = (...ids) => panels.push(...ids);
 const panelOpen = () => panels.some(id => !$(id).classList.contains('hide'));
 function requestLock() {
   if (dragMode) return;
@@ -1719,7 +1778,7 @@ function updateDig(dt) {
     if (b.item && (ITEMS[b.item].rare || b.item === 'crystal') && note(look.planet.id, b.item)) {
       toast(`New in your book: ${ITEMS[b.item].name}!${ITEMS[b.item].rare ? ' The Trader pays well for it.' : ''}`);
     }
-    state.stats.mined++; G.track('mine');
+    state.stats.mined++; G.track('mine'); if (b.item && ['ice', 'iron', 'crystal', 'gold'].includes(b.item)) G.track('dig_' + b.item);
     { const lk = hooks.dug(); if (lk) { toast(lk); sfx.coin(); bits.burst(hit.x, hit.y, hit.z, GOLDS); } }
     if (!inCamp && treasures) treasures.dug(hit.id);
     dig.on = false; dig.p = 0; crackBox.visible = false;
@@ -1982,7 +2041,7 @@ function frame(filmDt, noDraw) {
 
   // light, sky, day and night, waves, finds
   adv.update(dt);
-  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
+  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
   sky.position.copy(camera.position);
   lavaSea.update(dt, camera.position);
   updateLooks(dt);
@@ -2035,6 +2094,9 @@ function frame(filmDt, noDraw) {
 // ---------------- status: health, air, coins, wave, lost bag ----------------
 let statusT = 0;
 function renderStatus() {
+  { const bb = $('bossBar'), e = playing && adv.enemies.find(x => (x.boss || x.mini) && x.hp > 0);
+    bb.classList.toggle('hide', !e);
+    if (e) { $('bossName').textContent = e.name; $('bossFill').style.width = `${Math.max(0, e.hp / e.max * 100)}%`; } }
   $('hpFill').style.width = `${state.hp / MAX_HP * 100}%`;
   $('airFill').style.width = `${state.air / MAX_AIR * 100}%`;
   $('airFill').classList.toggle('low', state.air < 25);
@@ -2174,6 +2236,8 @@ function start() {
   renderFree();
   if (creative()) setTimeout(() => banner('Creative mode', 'Every block is in your bag (' + (TOUCH ? 'Bag' : 'E') + '), as many as you like. Digging is instant. ' + (TOUCH ? 'Tap Fly to fly.' : 'Press G to fly.')), 400);
   else if (hardcore() && !state.stats.time) setTimeout(() => banner('Hardcore', 'One life. If you fall, this world is gone. Good luck!'), 400);
+  else if (!creative() && streakInfo().ready && profile.visit && profile.visit.n) setTimeout(() => toast(`Your day ${streakInfo().next} visit gift is ready! Open it in your book (${TOUCH ? 'Book' : 'B'}), Jobs page.`), 2500);
+  for (const f of startHooks) f();
   friends.where(picked);
   $('hud').classList.remove('hide');
   $('touch').classList.add('on');
@@ -2827,7 +2891,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 
 // hooks for automated testing and screenshots
 window.__game = {
-  signs, land, sling,
+  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
   start: () => { playing = true; $('hud').classList.remove('hide'); $('touch').classList.add('on'); for (const p of panels) $(p).classList.add('hide'); renderHotbar(); renderGoal(); },
@@ -2853,7 +2917,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V33');
+  tmVisit('V34');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

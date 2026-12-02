@@ -48,6 +48,13 @@ export const FINDS = {
   robot: { name: 'Lost robot', make: () => makeLostRobot('rusty'), worlds: 'all', w: 0.6, speed: 0.7, says: 'You fixed the Lost robot with a Metal sheet. It gave you a Gem and 60 coins!' },
   ray: { name: 'Sky ray', make: () => makeSkyRay('sea'), worlds: ['trappist1e'], w: 2, speed: 2.5, fly: true, says: 'The Sky ray dropped a treasure box!' },
 };
+// Big bosses at waves 10, 20, 30 and 40: each has its own name and its own trick
+export const MINI = {
+  10: { name: 'Chomper', type: 'biter', move: 'charge', says: 'Chomper is coming! When it glows, it charges. Step aside!' },
+  20: { name: 'Boulder', type: 'roller', move: 'split', says: 'Boulder rolls in! Hit it hard and it breaks into smaller rollers.' },
+  30: { name: 'Spit mother', type: 'spitter', move: 'fan', says: 'Spit mother is here! She spits five at once and calls her young.' },
+  40: { name: 'Night wing', type: 'bat', move: 'swarm', says: 'Night wing blots out the sky! It swoops and calls its flock.' },
+};
 export const RARE_OF = { mars: [], moon: ['glass'], europa: ['salt'], proxima: ['gold'], trappist1e: [], lhs1140b: ['gold'], glass: ['gold'], tide: ['gold'], ring: ['gold'] };
 
 const rnd = Math.random;
@@ -316,6 +323,7 @@ export function createAdventure(G) {
       for (const [k, n] of Object.entries(got)) G.give(k, n, true);
       if (rnd() < 0.25) G.give('gem', 1, true);
       profile.coins += bonus; saveProfile();
+      G.track('impcamp');
       sfx.win(); G.banner('Imp camp cleared!', `Treasure: ${bonus} coins and ${Object.entries(got).map(([k, n]) => n + ' ' + ITEMS[k].name).join(', ')}.`);
       burst(c.x, c.y + 1, c.z, 0xffd060);
       removeCamp(c, false);
@@ -345,6 +353,7 @@ export function createAdventure(G) {
       cd: 1 + rnd(), shotCD: 2 + rnd() * 2, stuck: 0, far: 0, flies: !!m.userData.flies, kb: V(), wave: !opts.visitor,
       special: 5, hidden: 0, glow: 0,
     };
+    if (big && MINI[opts.n] && !opts.visitor) { e.mini = MINI[opts.n]; e.name = e.mini.name; e.hp = e.max = hp * 1.4; e.baseSpeed = e.speed; e.special = 4; }
     if (boss && W() === 'europa') { e.pos.y -= 4; e.rise = 4; }
     enemies.push(e);
     return e;
@@ -372,7 +381,8 @@ export function createAdventure(G) {
     wave = { n, todo: waveList(n), spawnT: 1.5, again };
     G.closePanels();
     if (n === LAST_WAVE) { sfx.roar(); G.banner(DRAGONS[W()].name, DRAGONS[W()].says); }
-    else { sfx.wave(); G.banner(`Wave ${n}`, BIG[n] ? `A big one is coming: ${('Big ' + ENEMIES[BIG[n]].name.toLowerCase())}!` : `${stageOf(n).name} · ${wave.todo.length} creatures`); }
+    else if (MINI[n]) { sfx.roar(); G.banner(`Wave ${n}: ${MINI[n].name}`, MINI[n].says); }
+    else { sfx.wave(); G.banner(`Wave ${n}`, `${stageOf(n).name} · ${wave.todo.length} creatures`); }
   }
   function failWave() {
     for (const e of enemies.filter(e => e.wave)) removeEnemy(e);
@@ -453,7 +463,53 @@ export function createAdventure(G) {
       note(W(), e.boss ? 'dragon' : (e.big ? 'big-' : '') + e.type);
       if (!e.wave && !e.camp) { profile.coins += 2; saveProfile(); }
       if (e.camp) impDown(e);
+      if (e.mini) miniDown(e);
+      if (G.onKill) G.onKill(e);
       removeEnemy(e);
+    }
+  }
+  function miniDown(e) {
+    const n = wave ? wave.n : 10, coins = Math.round(40 * (n / 10) * power());
+    profile.coins += coins; saveProfile();
+    G.give('crate', 1, true);
+    G.track('boss');
+    note(W(), 'mini-' + e.type);
+    sfx.win(); G.banner(`You beat ${e.mini.name}!`, `Boss prize: ${coins} coins and a Lucky crate. Finish the wave to clear it.`);
+  }
+  // the big bosses' tricks
+  function miniSpecial(e, dt, me) {
+    const m = e.mini.move;
+    e.special -= dt;
+    if (m === 'charge') {
+      if (e.tele > 0) { e.tele -= dt; e.glow = 0.5; if (e.tele <= 0) { e.dash = 1.1; e.speed = e.baseSpeed * 4.5; sfx.roar(); } return; }
+      if (e.dash > 0) { e.dash -= dt; if (rnd() < 0.5) burst(e.pos.x, e.pos.y + 0.3, e.pos.z, 0xb09070); if (e.dash <= 0) { e.speed = e.baseSpeed; e.special = 5 + rnd() * 2; } return; }
+      if (e.special <= 0) { e.tele = 0.9; G.toast('Chomper is about to charge!'); }
+    } else if (m === 'split') {
+      const f = e.hp / e.max;
+      if (!e.split1 && f < 0.6) { e.split1 = true; for (let k = 0; k < 2; k++) spawnEnemy('roller', { n: wave ? wave.n : 20, spot: { x: e.pos.x + (k ? 2 : -2), y: e.pos.y, z: e.pos.z } }); G.toast('Boulder cracks! Two rollers break off.'); burst(e.pos.x, e.pos.y + 1, e.pos.z, 0x9a8a80, 4); }
+      if (!e.split2 && f < 0.3) { e.split2 = true; for (let k = 0; k < 3; k++) spawnEnemy('roller', { n: wave ? wave.n : 20, spot: { x: e.pos.x + (k - 1) * 2, y: e.pos.y, z: e.pos.z + 2 } }); G.toast('Boulder cracks again!'); burst(e.pos.x, e.pos.y + 1, e.pos.z, 0x9a8a80, 4); }
+      if (e.special <= 0) { e.special = 6; e.speed = e.baseSpeed * 3; e.roll = 1.4; }
+      if (e.roll > 0) { e.roll -= dt; if (e.roll <= 0) e.speed = e.baseSpeed; }
+    } else if (m === 'fan') {
+      if (e.special <= 0) {
+        e.special = 3.5;
+        const from = e.pos.clone().setY(e.pos.y + e.m.userData.height * 1.8);
+        const to = V(me.x, me.y + 1.1, me.z).sub(from); const base = Math.atan2(to.x, to.z), len = Math.hypot(to.x, to.z), up = to.y / Math.max(1, len);
+        for (let k = -2; k <= 2; k++) {
+          const a = base + k * 0.22, v = V(Math.sin(a), up, Math.cos(a)).normalize().multiplyScalar(12);
+          shots.push({ p: from.clone(), v, dmg: 1.6 * power(), life: 3.5, mesh: shotMesh(0xb0ff7a) });
+        }
+        sfx.shoot();
+      }
+      if (!e.called && e.hp / e.max < 0.5) { e.called = true; for (let k = 0; k < 2; k++) spawnEnemy('spitter', { n: wave ? wave.n : 30 }); G.toast('Spit mother calls her young!'); }
+    } else if (m === 'swarm') {
+      if (e.special <= 0) {
+        e.special = 7;
+        const bats = enemies.filter(x => x.type === 'bat' && !x.mini && x.wave).length;
+        if (bats < 5) { for (let k = 0; k < 2; k++) spawnEnemy('bat', { n: wave ? wave.n : 40, spot: { x: e.pos.x + (rnd() - 0.5) * 4, y: e.pos.y + 1, z: e.pos.z + (rnd() - 0.5) * 4 } }); G.toast('Night wing calls its flock!'); }
+        e.speed = e.baseSpeed * 3.2; e.swoop = 1.2; sfx.roar();
+      }
+      if (e.swoop > 0) { e.swoop -= dt; if (e.swoop <= 0) e.speed = e.baseSpeed; }
     }
   }
   // what is under the crosshair: a creature, a find, the trader
@@ -617,11 +673,12 @@ export function createAdventure(G) {
       e.cd -= dt;
       const flat = Math.hypot(me.x - e.pos.x, me.z - e.pos.z), dy = me.y - e.pos.y;
       const reach = ud.radius + (e.boss ? 1.6 : 0.9);
-      if ((!e.camp || e.aggro) && flat < reach && dy > -2.5 && dy < (e.boss ? 6 : 2) && e.cd <= 0) { e.cd = e.boss ? 1.6 : 1.1; hurt(e.hit, 'creature'); }
+      if ((!e.camp || e.aggro) && flat < reach && dy > -2.5 && dy < (e.boss ? 6 : 2) && e.cd <= 0) { e.cd = e.boss ? 1.6 : 1.1; hurt(e.hit * (e.dash > 0 ? 1.6 : 1), 'creature'); if (e.dash > 0) { const k = V(me.x - e.pos.x, 0, me.z - e.pos.z).normalize(); G.player.vel.x += k.x * 10; G.player.vel.z += k.z * 10; G.player.vel.y += 3; G.shake(0.3); } }
       if (ENEMIES[e.type]?.shoots && !e.boss) {
         e.shotCD -= dt;
         if (e.shotCD <= 0 && flat < 18) { e.shotCD = 2.6; fire(e, e.pos.clone().setY(e.pos.y + ud.height * 0.8), 1.5 * power(), 0x9fe8ff); }
       }
+      if (e.mini) miniSpecial(e, dt, me);
       if (e.boss) {
         dragonSpecial(e, dt, me);
         e.shotCD -= dt;
@@ -856,7 +913,7 @@ export function createAdventure(G) {
     updateCamps(dt);
     updateFinds(dt);
     updateTrader(dt);
-    updateBuddy(dt);
+    if (!G.robotOwnsBuddy) updateBuddy(dt);
     updateScan(dt);
     updateLost(dt);
   }
@@ -879,7 +936,7 @@ export function createAdventure(G) {
   }
 
   return {
-    update, reset, attack, strike, pick, scan, startWave, canStart, sleep, hurt, heal, catchFind,
+    update, reset, attack, strike, pick, groundAt, surface, ringSpot, shotMesh, shots, burst, power, chest, hurtMe: hurt, scan, startWave, canStart, sleep, hurt, heal, catchFind,
     sunDir, get daylight() { return daylight; }, isDark, get camps() { return camps; }, campSoon: () => { campT = 0; },
     get wave() { return wave; }, get enemies() { return enemies; }, get finds() { return finds; },
     get flash() { return flashT; }, weapon, spawnEnemy, spawnFind,

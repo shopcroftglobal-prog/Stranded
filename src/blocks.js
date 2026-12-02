@@ -430,6 +430,8 @@ def(B.SIGN, { name: 'Sign', item: 'sign', tiles: { top: 'signTop', side: 'sign',
 Object.assign(ITEMS, {
   sign: { name: 'Sign', block: B.SIGN },
   sling: { name: 'Slingshot', hold: true },
+  crate: { name: 'Lucky crate', note: 'Open it from your book (B) or the bag.' },
+  coin: { name: 'Coin' },
 });
 RECIPES.push(
   { out: 'sign', n: 2, need: { sheet: 1 }, note: 'Place it, then write a few words on it. Everyone near it can read them.' },

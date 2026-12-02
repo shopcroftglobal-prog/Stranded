@@ -1,3 +1,4 @@
+import { moreIcons } from './icons2.js';
 // All block art is drawn here, pixel by pixel, from our own palette.
 import * as THREE from 'three';
 import { hashf as hash } from './noise.js';
@@ -878,7 +879,7 @@ export function itemIcon(id) {
       R('#c4562a', 5, 3, 1, 1); R('#c4562a', 10, 3, 1, 1); R('#3a2c24', 6, 4, 4, 1); R('#8a8e96', 7, 4, 2, 2);
       break;
     default:
-      R('#ff00ff', 0, 0, 16, 16);
+      if (!moreIcons(id, R)) R('#ff00ff', 0, 0, 16, 16);
   }
   return c.toDataURL();
 }

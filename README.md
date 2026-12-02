@@ -3,6 +3,13 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 34: jobs, big bosses, Buddy and lucky crates
+
+- **Jobs** (book, B, first page): a **daily visit** gift that grows every day you come back in a row (day 7 gives 2 Gems and a Lucky crate, then it repeats; miss a day and it starts again), three **daily jobs** (now also "Dig 50 Ice", "Win a Star Kart race", "Cook 3 meals" and more) and three bigger **weekly jobs** that change every Monday (each pays coins and a Gem; all three pay 400 coins, 2 Gems and a Lucky crate).
+- **Big bosses** at waves 10, 20, 30 and 40, each with its own trick: **Chomper** glows, then charges; **Boulder** breaks into smaller rollers as you hit it; **Spit mother** spits five at once and calls her young; **Night wing** swoops and calls its flock. A boss health bar shows at the top. Each one drops coins and a Lucky crate.
+- **Buddy, your helper robot** (book, Buddy page): build it (6 Metal sheets, 3 Purple crystals, a Gem, 100 coins) or win wave 20. Give it a job: **Follow me** (lights the dark, zaps creatures that get close), **Dig** (flies to ore near you, digs it and keeps it in its own pack; it keeps digging while the game is closed) or **Guard home** (circles your Home flag or the ship and zaps everything that comes near). Upgrade it 4 times up to Star Buddy: faster digging, a bigger pack, a stronger zap.
+- **Lucky crates**: win them from bosses, weekly jobs and your daily visit, or buy one in the Shop for 150 coins. Opening one spins a strip of prizes that slows to a stop. Everything in a crate can also be won by playing; the odds are shown on the crate.
+
 ## New: see your pilot dig
 
 The camera now sits just over your pilot's right shoulder, so you watch them walk, swing their pickaxe or drill (it is in their hand) and fight. Each chop lands as the chips fly. The aim is still the cross in the middle of the screen, and you reach as far as before. Press **Y** (or **View** on phones) to look through your eyes instead; the game remembers your choice. Add `?eyes` to the link to start that way.
