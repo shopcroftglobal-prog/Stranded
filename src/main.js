@@ -2967,12 +2967,12 @@ function updateLooks(dt) {
   if (look.terrain.lava && playing && player.pos.y + 0.3 < lavaSea.level && !profile.free && !creative()) { lavaT -= dt; if (lavaT <= 0) { lavaT = 0.6; adv.hurt(2, 'lava'); } }
 }
 let lavaT = 0;
-// ---- seeing yourself: the camera sits just over your right shoulder, so you watch your pilot dig,
-// fight and walk. Y (or View on phones) switches to looking through your eyes and back.
+// ---- the camera: you look through your pilot's eyes (the classic view, the default since Version 40).
+// Y (or View on phones) moves the camera over your right shoulder so you watch your pilot dig, fight and walk.
 const eyeV = new THREE.Vector3();      // where your eyes are
 const rayO = new THREE.Vector3();      // where the aim line starts (the camera)
 let rayT0 = 0;                         // how far along the aim line your eyes are
-let behind = params.has('eyes') ? false : settings.view !== 'eyes';
+let behind = params.has('eyes') ? false : params.has('shoulder') || settings.view === 'behind';
 let body = null, bodySuit = null, camDist = 4.1, digPh = 0, fightT = 0, digPose = 0;
 function toggleView() {
   if (!playing || race.active) return;

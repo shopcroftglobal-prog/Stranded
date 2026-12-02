@@ -137,7 +137,7 @@ const DIRECTOR = () => {
     await ev(() => { const g = __game; g.pending(); g.pending(); g.pending(); });
     await play(0.6, 1);
   };
-  const eyes = (on) => ev((on) => { const g = __game; if (on === !!g.behind) g.toggleView(); }, on);
+  const eyes = () => ev(() => { const g = __game; if (g.behind) g.toggleView(); });   // always the classic first-person view
   const killAll = (only) => ev((only) => { const g = __game; for (const e of [...g.adv.enemies]) if (!only || e[only]) g.adv.strike(e, 1e9, 'film'); }, only || null);
   const log = (s) => console.log(`[${((Date.now() - t0) / 60000).toFixed(1)}m] frames ${n} (${(n / FPS / 60).toFixed(2)} min video) ${s}`);
 
