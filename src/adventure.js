@@ -112,6 +112,7 @@ export function createAdventure(G) {
     const dmg = plain ? n : Math.max(0.5, n * (1 - sh) * tough * G.diff().dmg);
     S().hp = Math.max(0, S().hp - dmg);
     sinceHurt = 0; flashT = 0.35; sfx.hurt();
+    if (G.onHurt) G.onHurt(dmg, why);
     if (S().hp <= 0) fall(why);
   }
   function heal(n) { S().hp = Math.min(MAX_HP, S().hp + n); }

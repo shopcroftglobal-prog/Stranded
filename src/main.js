@@ -21,11 +21,14 @@ import { createRival } from './rival.js';
 import { createHatchery } from './hatchery.js';
 import { createRuins, decorate as decorateRuins } from './ruins.js';
 import { createEvents } from './events.js';
-import { createSeason, seasonReady } from './season.js';
+import { createSeason, seasonReady, seasonTier } from './season.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
 import { createShipyard, designBlocks } from './shipyard.js';
 import { createSocial } from './social.js';
+import { createJuice } from './juice.js';
+import { createPhoto } from './photo.js';
+import { createBadges, TIER as BADGE_TIER, ICON as BADGE_ICON } from './badges2.js';
 import { hash3 } from './noise.js';
 import { TREASURES, TREASURE_BY_ID, ALL_COUNT, treasureIcon, createTreasures } from './treasures.js';
 import { FAMILY_ITEMS, BUILD_COST, BUILD_RECIPES, recipeFor } from './blocks.js';
@@ -768,7 +771,7 @@ const G = {
   get world() { return world; }, get player() { return player; }, get state() { return state; }, get look() { return look; }, get sky() { return sky; },
   shipCenter: SHIP_CENTER, saveKey: () => SAVE_KEY, give, take, has, toast: (t) => toast(says(t)), renderHotbar, writeSave,
   nearShip: () => nearShip(), covered: () => covered(), active: () => playing && !panelOpen() && launchT < 0,
-  openPanel: (id) => openPanel(id), closePanels: () => closePanels(), shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
+  openPanel: (id) => openPanel(id), closePanels: () => closePanels(), shake: (a) => { if (settings.feel && settings.feel.shake === false) return; shakeAmt = Math.max(shakeAmt, a); },
   swingArm: () => { swingT = 0.3; },
   godMode: params.has('god'), easy: params.has('easy'),
   banner, showFall, waveReward,
@@ -781,7 +784,7 @@ const G = {
   coins: () => profile.coins, fxOn: (k) => !!(state.fx && state.fx[k] > 0),
   hearts: (x, y, z) => bits.burst(x - 0.5, y - 0.5, z - 0.5, [new THREE.Color(0xff6a9a), new THREE.Color(0xffb0cc)]),
   touch: TOUCH, splash: (x, y, z) => bits.burst(x - 0.5, y - 0.3, z - 0.5, [new THREE.Color(0x9ad8f0), new THREE.Color(0xffffff)]),
-  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (G.social) G.social.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (G.social) G.social.track(ev, n); if (G.badges) G.badges.track(ev); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
   addPanel: (id) => { extraPanels.push(id); }, robotOwnsBuddy: true,
   onKill: (e) => { for (const f of killHooks) f(e); },
   home: () => ({ at: !!state.flag && atHome(state, player.pos), lv: homeLv, flag: state.flag, inside: (x, z) => !!state.flag && Math.abs(x - state.flag.x - 0.5) <= HOME_R + 0.5 && Math.abs(z - state.flag.z - 0.5) <= HOME_R + 0.5 }),
@@ -972,6 +975,7 @@ function visitBase(b) {
   player.yaw = Math.atan2(-(b.fx - player.pos.x), -(b.fz - player.pos.z)); player.pitch = -0.15;
   $('visitBar').classList.remove('hide'); $('visitName').textContent = `Visiting ${visiting.name} base`;
   updateChunks(200); renderHotbar(); renderGoal(); resume();
+  G.badge('visit');
   banner(`${visiting.name} base`, 'Just looking: nothing can be dug or built here. Press Go home at the top when you are done.');
 }
 function endVisit() { visiting = null; $('visitBar').classList.add('hide'); }
@@ -984,6 +988,27 @@ function leaveVisit() {
 }
 $('visitHome').onclick = () => leaveVisit();
 G.visitBase = visitBase;
+// ---- Version 39: game feel, more badges and the pilot card, photo mode
+G.feel = (k) => !(settings.feel && settings.feel[k] === false);
+G.canvas = canvas;
+G.badge = (id) => (quests ? quests.badge(id) : false);
+G.seasonTier = () => seasonTier();
+G.pilotName = () => (profile.pilotName || 'Pilot');
+G.suitPicture = () => suitThumb(profile.suit || 'sand');
+G.placeName = () => (visiting ? `${visiting.name} base` : station ? 'Space station' : inCamp ? "Friends' camp" : look.planet.name);
+G.canPhoto = () => playing && launchT < 0 && !race.active && !gameIsOver;
+G.showPilot = (v) => { photoBody = v; };
+G.onPhoto = () => G.badge('photo');
+G.badgeName = (id) => { const b = BADGES.find(x => x.id === id); return b ? b.name : ''; };
+G.badgeTier = (id) => BADGE_TIER[id] || 1;
+G.badgeIcon = (id) => BADGE_ICON[BADGE_TIER[id] || 1];
+const juice = createJuice(G); G.juice = juice;
+const photo = createPhoto(G); G.photo = photo; G.photoOn = () => photo.on;
+const badges = createBadges(G); G.badges = badges;
+G.onHurt = (d, why) => juice.onHurt(d, why);
+killHooks.push((e) => juice.onKill(e), (e) => badges.onKill(e));
+frameHooks.push((dt) => { juice.update(dt); badges.update(dt); });
+resetHooks.push(() => juice.reset());
 const social = createSocial(G); G.social = social;
 killHooks.push((e) => social.onKill(e));
 frameHooks.push((dt) => social.update(dt));
@@ -1656,9 +1681,8 @@ function renderBook() {
     return;
   }
   if (bookWorld === '_badges') {
-    const got = BADGES.filter(x => profile.badges && profile.badges[x.id]).length;
-    $('bookSum').textContent = `${got} of ${BADGES.length} badges. Each one gives 50 coins.`;
-    $('bookList').innerHTML = BADGES.map(x => { const on = profile.badges && profile.badges[x.id]; return `<div class="badge ${on ? 'got' : ''}"><i>${on ? '★' : '?'}</i><div><b>${x.name}</b><br><small class="sub">${x.note}</small></div></div>`; }).join('');
+    $('bookList').innerHTML = '';
+    G.badges.render($('bookSum'), $('bookList'));
     return;
   }
   const w = bookWorld, b = profile.book[w] || {};
@@ -1773,6 +1797,8 @@ const turn = (dx, dy) => {
 window.addEventListener('keydown', (e) => {
   if (!playing) return;
   if (chat && chat.typing) return;
+  if (G.photo && G.photo.on) { if (G.photo.key(e.code)) e.preventDefault(); return; }
+  if (e.code === 'KeyP' && !panelOpen() && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { G.photo.toggle(true); return; }
   if (e.target && e.target.id === 'signText') { if (e.code === 'Enter') signs.save(); else if (e.code === 'Escape') closePanels(); return; }
   if (e.code === 'KeyM' && launchT < 0) { if (!$('landPanel').classList.contains('hide')) closePanels(); else if (!panelOpen()) openPanel('landPanel'); return; }
   if (e.code === 'Escape') {
@@ -1826,7 +1852,7 @@ window.addEventListener('blur', () => { keys.clear(); mouse.left = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
   initAudio();
-  if (!playing || panelOpen()) return;
+  if (!playing || panelOpen() || (G.photo && G.photo.on)) return;
   if (!dragMode && !document.pointerLockElement) { requestLock(); return; }
   if (dragMode) { mouse.downAt = [e.clientX, e.clientY, e.button, performance.now()]; mouse.dragged = false; }
   if (e.button === 0) mouse.left = true;
@@ -2013,6 +2039,7 @@ function updateDig(dt) {
     sfx.break(b.time > 1.5);
     if (b.item) give(b.item, 1);
     if (b.item && events.double()) give(b.item, 1, true);
+    juice.broke(hit.id, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
     if (hit.id === B.SOIL) farm.soilGone(hit.x, hit.y, hit.z);
     if (b.loot) openSupply();
     if (hit.id === B.RIG) { const st = removeRig(look.planet.id, hit.x, hit.y, hit.z); for (const it in st) give(it, st[it], true); markSeen(); toast('You picked up the rig and everything it dug.'); }
@@ -2045,6 +2072,7 @@ function openSupply() {
 }
 function useAction() {
   if (visiting) { toast('You are visiting. Nothing can be built or used here.'); return; }
+  if (photo.on) return;
   if (launchT >= 0) return;
   if (mach.riding()) { mach.getOff(); return; }
   if (!inCamp && !team) for (const f of useHooks) if (f()) return;
@@ -2170,7 +2198,8 @@ function covered() {
 const FILM = params.has('film');
 const nextFrame = () => { if (!FILM) requestAnimationFrame(frame); };
 function frame(filmDt, noDraw) {
-  const dt = FILM ? (filmDt || 1 / 24) : Math.min(0.05, clock.getDelta());
+  const rawDt = FILM ? (filmDt || 1 / 24) : Math.min(0.05, clock.getDelta());
+  const dt = G.juice ? G.juice.scale(rawDt) : rawDt;
   if (FILM) clock.elapsedTime += dt;
   if (chat) chat.update(dt);
   tmTick(dt, playing);
@@ -2211,6 +2240,7 @@ function frame(filmDt, noDraw) {
   }
   if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 1.5); }
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  if (G.photo && G.photo.on) G.photo.camera(camera, rawDt);
   camera.updateMatrixWorld();
   updateHeld(dt);
 
@@ -2334,7 +2364,7 @@ function frame(filmDt, noDraw) {
   }
   if (showFps) { fpsT += dt; fpsN++; if (fpsT > 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsT)} fps`; fpsT = 0; fpsN = 0; } }
 
-  if (!noDraw) { if (useGlow()) { setupGlow(); composer.render(); } else renderer.render(scene, camera); }
+  if (!noDraw) { if (useGlow()) { setupGlow(); composer.render(); } else renderer.render(scene, camera); if (G.photo && G.photo.on) G.photo.capture(renderer.domElement); }
   nextFrame();
 }
 
@@ -2920,7 +2950,8 @@ function toggleView() {
   toast(behind ? `Camera over your shoulder. ${TOUCH ? 'Tap View' : 'Press Y'} to look through your eyes.` : `Looking through your eyes. ${TOUCH ? 'Tap View' : 'Press Y'} to see yourself again.`);
 }
 const camR = new THREE.Vector3(), camWant = new THREE.Vector3(), camTo = new THREE.Vector3();
-function showingBody() { return behind && playing && launchT < 0 && !race.active; }
+function showingBody() { return (behind || photoBody) && playing && launchT < 0 && !race.active; }
+let photoBody = false;
 // move the camera back over the shoulder, never through walls
 function placeCam(dt, dir) {
   rayO.copy(eyeV); rayT0 = 0;
@@ -3118,11 +3149,13 @@ function renderSettings() {
     + row('Sound effects', pct('sound')) + row('Music', pct('music'))
     + row('Picture', '<div>' + ['low', 'normal', 'high'].map(q => `<button class="${settings.quality === q ? 'on' : ''}" data-q="${q}">${{ low: 'Fast', normal: 'Normal', high: 'Far view' }[q]}</button>`).join('') + '</div>')
     + row(TOUCH ? 'Look speed' : 'Mouse speed', `<input type="range" min="30" max="250" value="${Math.round(settings.mouse * 100)}" data-k="mouse">`)
+    + row('Game feel', '<div>' + [['shake', 'Screen shake'], ['slow', 'Slow motion'], ['sparkle', 'Ore sparkle']].map(([k, n]) => `<button data-feel="${k}" class="${G.feel(k) ? 'on' : ''}">${n}</button>`).join('') + '</div>')
     + (TEST_BUILD ? '' : `<h3 class="testh">Try everything</h3><p class="sub">For testing: opens all nine worlds, fixes your ship, fits the Galaxy drive and gives every suit and the best gear.</p>`
     + row('Unlock', `<div><button data-t="all">${profile.testAll ? 'Unlocked ✔ (give again)' : 'Unlock everything'}</button></div>`)
     + row('Jump to wave', `<div>${[10, 20, 30, 40, 49].map(n => `<button data-w="${n}">${n === 49 ? 'Dragon (50)' : n + 1}</button>`).join('')}</div>`))
     + (TEST_BUILD ? `<h3 class="testh">Tell us what you think</h3>` + row('Feedback', '<div><button id="fbOpen2">Give feedback</button></div>') : '');
   $('setBody').querySelectorAll('input').forEach(i => i.oninput = () => { const k = i.dataset.k, v = +i.value / 100; settings[k] = k === 'sound' ? v * 0.7 : v; applySettings(); saveSettings(); });
+  $('setBody').querySelectorAll('button[data-feel]').forEach(b => b.onclick = () => { settings.feel = settings.feel || {}; settings.feel[b.dataset.feel] = !G.feel(b.dataset.feel); saveSettings(); renderSettings(); });
   $('setBody').querySelectorAll('button[data-q]').forEach(b => b.onclick = () => { settings.quality = b.dataset.q; applySettings(); saveSettings(); renderSettings(); });
   const ub = $('setBody').querySelector('button[data-t]'); if (ub) ub.onclick = () => { unlockAll(); renderSettings(); };
   const fb2 = $('fbOpen2'); if (fb2) fb2.onclick = () => openFeedback();
@@ -3131,6 +3164,8 @@ function renderSettings() {
 }
 $('setBtn').onclick = () => { closePanels(false); openPanel('setPanel'); };
 $('setBtn2').onclick = () => openPanel('setPanel');
+$('photoBtn').onclick = () => { closePanels(false); setTimeout(() => G.photo.toggle(true), 50); };
+$('tPhoto').addEventListener('click', (e) => { e.preventDefault(); G.photo.toggle(true); });
 applySettings();
 $('campBtn').onclick = () => { closePanels(false); enterCampMode(); };
 $('newBtn').onclick = () => {
@@ -3142,7 +3177,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 // hooks for automated testing and screenshots
 window.__game = {
   mounts, merchant, raiders, rival, hatchery, ruins, events, season,
-  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize, social, visitBase, leaveVisit, get visiting() { return visiting; },
+  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize, social, juice, photo, badges, settings, BADGES, sfx, track: (e, n) => G.track(e, n), visitBase, leaveVisit, get visiting() { return visiting; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
   start: () => { playing = true; $('hud').classList.remove('hide'); $('touch').classList.add('on'); for (const p of panels) $(p).classList.add('hide'); renderHotbar(); renderGoal(); },
@@ -3168,7 +3203,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V38');
+  tmVisit('V39');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

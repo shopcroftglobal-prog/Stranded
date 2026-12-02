@@ -68,10 +68,11 @@ export function createSocial(G) {
   async function pushScores() {
     if (!online()) return;
     const s = myScores(), clan = profile.clan && !profile.clan.local ? profile.clan.name : '';
-    const key = JSON.stringify([s, clan]);
+    const show = G.badges ? G.badges.shown() : [], nb = G.badges ? G.badges.count() : 0;
+    const key = JSON.stringify([s, clan, show, nb]);
     if (key === P().sentKey) return;
     P().sentKey = key; saveProfile();
-    try { await db.collection('scores').doc(me).set({ ...s, clan, t: Date.now() }); } catch (e) { P().sentKey = ''; }
+    try { await db.collection('scores').doc(me).set({ ...s, clan, show, badges: nb, t: Date.now() }); } catch (e) { P().sentKey = ''; }
   }
   function botScores(cat) {
     const days = Math.max(0, (Date.now() - P().first) / 86400000);
@@ -95,15 +96,15 @@ export function createSocial(G) {
         const snap = await db.collection('scores').orderBy(board, 'desc').limit(20).get();
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         const ns = await namesOf(docs.map(d => d.id));
-        return docs.map((d, i) => ({ name: ns[i], v: d[board] || 0, me: d.id === me, clan: d.clan }));
+        return docs.map((d, i) => ({ name: ns[i], v: d[board] || 0, me: d.id === me, clan: d.clan, show: Array.isArray(d.show) ? d.show.slice(0, 3) : [] }));
       });
       if (c.err) row(`<span class="need">The boards can't be reached right now.</span>`, 'Try again', () => refresh('board-' + board));
       list = c.data ? [...c.data] : null;
-      if (list && !list.some(x => x.me)) list.push({ name: 'You', v: mine, me: true, clan: profile.clan && profile.clan.name });
+      if (list && !list.some(x => x.me)) list.push({ name: 'You', v: mine, me: true, clan: profile.clan && profile.clan.name, show: G.badges ? G.badges.shown() : [] });
       if (!list) { row('<span class="sub">Loading the boards...</span>'); return; }
       if (list.length < 3) list.push(...botScores(board).slice(0, 5));
     } else {
-      list = [...botScores(board), { name: 'You', v: mine, me: true, clan: profile.clan && profile.clan.name }];
+      list = [...botScores(board), { name: 'You', v: mine, me: true, clan: profile.clan && profile.clan.name, show: G.badges ? G.badges.shown() : [] }];
     }
     list.sort((a, b) => b.v - a.v);
     const t = document.createElement('div'); t.className = 'full boardList';
@@ -112,6 +113,8 @@ export function createSocial(G) {
       r.innerHTML = `<b>${i + 1}</b><span class="bn"></span><span class="bc"></span><span class="bv">${x.v}</span>`;
       r.querySelector('.bn').textContent = x.name + (x.bot ? ' (computer pilot)' : '');
       r.querySelector('.bc').textContent = x.clan ? `[${x.clan}]` : '';
+      const shown = (x.me && G.badges ? G.badges.shown() : x.show || []).filter(id => G.badgeName(id));
+      if (shown.length) { const sp = document.createElement('span'); sp.className = 'bshow'; for (const id of shown) { const i = document.createElement('i'); i.className = 't' + G.badgeTier(id); i.textContent = G.badgeIcon(id); i.title = G.badgeName(id); sp.appendChild(i); } r.querySelector('.bn').appendChild(sp); }
       t.appendChild(r);
     });
     L.appendChild(t);
@@ -422,7 +425,7 @@ export function createSocial(G) {
       const coins = 120 + 60 * raid.size;
       profile.coins += coins; G.give('crate', 1, true); if (raid.size > 1) G.give('gem', 1, true);
       saveProfile(); G.writeSave(); G.sfx.win(); G.banner('Raid beaten!', `+${coins} coins and a Lucky crate${raid.size > 1 ? ' and a Gem' : ''}.`);
-      G.track('boss'); raid = null;
+      G.track('boss'); G.badge && G.badge('raid'); raid = null;
     }
   }
   function updateRaid(dt) {

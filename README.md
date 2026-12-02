@@ -3,6 +3,13 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 39: game feel, badges and photo mode
+
+- **Game feel**: time slows right down for a moment when a dragon falls (a shorter slow motion for big bosses), there is a tiny pause when a creature is knocked out, the view kicks and shakes on big hits, and rare ore (Gold, Purple crystal, Salt...) **sparkles and chimes** when it comes into view and when you dig it out. Each one can be turned off in Settings, Game feel.
+- **More badges**: 20 new ones for everything from Versions 34 to 39 (Robot pal, Rider, Night watch, Faster than Dash, Dragon keeper, Ruin explorer, Up above, Raid breaker, Photographer...), now in **bronze, silver and gold**. Each still gives 50 coins.
+- **Pilot card** (book, Badges page): your best numbers and up to **3 badges you pick to show off**. They also appear next to your name on the leaderboards.
+- **Photo mode** (P, the Photo button, or the pause menu): the game holds still and the screen is cleared. Drag (or use the arrow keys) to swing the camera around your pilot and the mouse wheel to zoom. Pick a look (Warm, Cool, Black and white, Bright, Old photo) and a frame (Photo card or Film strip), then press Space or Take photo to save a picture.
+
 ## New in Version 38: playing with others
 
 Everything is on the book's new **Friends** page. In the online game (the Claude link) it uses the game's own shared store, the same one the Friends' camp uses. Offline (or in the public test build) it still works: computer pilots, travelling traders and your own clan stand in for other players. No new server is used.

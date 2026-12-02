@@ -397,6 +397,22 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
 .sellBox .sellPick { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
 .sellBox .tcell.on { outline: 2px solid #ffb060; }
 .sellBox input { width: 80px; }
+body.photo #hud > *:not(#toasts), body.photo #touch, body.photo .bossBar, body.photo #bossBar, body.photo #newsLine, body.photo #dashSay { visibility: hidden !important; }
+#photoBar { display: none; position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 30; background: rgba(20,14,12,0.88); border: 2px solid #8a4a1c; border-radius: 8px; padding: 8px 12px; flex-direction: column; gap: 6px; max-width: calc(100vw - 32px); }
+body.photo #photoBar { display: flex; }
+#photoBar .pRow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
+#photoBar button { padding: 4px 9px; font-size: 13px; background: #2a2220; } #photoBar button.on { background: #8a4a1c; outline: 2px solid #ffb060; }
+#photoBar button.big { font-size: 16px; padding: 8px 16px; background: #5a2614; }
+#photoFlash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
+#photoFlash.go { animation: pflash 0.5s ease-out; } @keyframes pflash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+.pilotCard { background: linear-gradient(135deg, #3a2418, #1e1614); border: 2px solid #8a6a3a; border-radius: 8px; padding: 10px; }
+.pilotCard .pcTop { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .pilotCard #pcFace { width: 48px; height: 60px; image-rendering: pixelated; background: #120c0a; border-radius: 4px; }
+.pilotCard #pcName { font-size: 18px; } .pcBadges { display: flex; gap: 5px; flex-wrap: wrap; margin-left: auto; }
+.pcB { padding: 3px 8px; border-radius: 12px; font-size: 12px; background: #5a3a1a; } .pcB.t2 { background: #5a6270; } .pcB.t3 { background: #8a6a10; color: #fff3c0; }
+.pcStats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pcStats span { background: #120c0a; border-radius: 4px; padding: 4px 8px; font-size: 12px; } .pcStats b { display: block; font-size: 16px; color: #ffd060; }
+.badge.t1.got i { background: #7a4a20; border-color: #d0904a; } .badge.t2.got i { background: #5a6270; border-color: #d8e0ea; color: #fff; } .badge.t3.got i { background: #8a6a10; border-color: #ffe060; }
+.badge.shown { outline: 2px solid #ffb060; border-radius: 4px; }
+.bshow { margin-left: 6px; } .bshow i { font-style: normal; margin-right: 2px; color: #d0904a; } .bshow i.t2 { color: #d8e0ea; } .bshow i.t3 { color: #ffe060; }
 .seasonGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
 .stier { display: grid; gap: 1px; justify-items: center; padding: 4px 2px; font-size: 11px; opacity: 0.55; } .stier b { font-size: 14px; } .stier img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: middle; }
 .stier em { font-style: normal; color: #7dff9a; min-height: 13px; } .stier.open { opacity: 1; border-color: #ffd060; } .stier.got { opacity: 0.6; border-color: #7dff9a; } .stier.big { background: #3a1e0c; }
@@ -480,7 +496,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
   <button class="tbtn" id="tScan">Scan</button>
   <button class="tbtn" id="tRover">Drive</button>
   <button class="tbtn" id="tTalk">Talk</button>
-  <div id="tmenu"><button id="tBag">Bag</button><button id="tBook">Book</button><button id="tChat">Say</button><button id="tFly">Fly</button><button id="tView">View</button><button id="tPrize">Prizes</button><button id="tShop">Shop</button><button id="tMap">Map</button><button id="tShip" class="far">Ship</button><button id="tPause">II</button></div>
+  <div id="tmenu"><button id="tBag">Bag</button><button id="tBook">Book</button><button id="tChat">Say</button><button id="tFly">Fly</button><button id="tView">View</button><button id="tPrize">Prizes</button><button id="tShop">Shop</button><button id="tMap">Map</button><button id="tPhoto">Photo</button><button id="tShip" class="far">Ship</button><button id="tPause">II</button></div>
 </div>
 
 <div id="voiceBar" class="hide"></div>
@@ -570,6 +586,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
       <button id="worldBtn">Pick another world</button>
       <button id="freeBtn2">Free roam: off</button>
       <button id="raceBtn2" class="racebtn">Star Kart racing</button>
+      <button id="photoBtn">Photo mode (P)</button>
       <button id="setBtn2">Settings</button>
       <button id="fbBtn" class="hide">Give feedback</button>
     </div>

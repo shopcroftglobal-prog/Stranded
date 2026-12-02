@@ -11,7 +11,7 @@ const path = require('path');
   const shot = (n) => page.screenshot({ timeout: 120000, path: path.resolve(__dirname, 'shots', (phone ? 'phone_' : '') + n + '.png') });
   const url = 'file://' + path.resolve(__dirname, '../dist/play.html') + (phone ? '?touch&shot&all' : '?desktop&shot&all');
   const setup = async () => {
-    await page.evaluate(() => { const g = __game; g.setMode('normal'); g.landOn('mars', true); g.start(); g.state.won = true; g.state.arrived = true; for (const p of ['patch', 'engine', 'fueltank', 'computer']) g.state.fixed[p] = true; g.closePanels(); g.pending(); g.profile.coins = 2000; g.state.clock = 0.3 * 14 * 60;
+    await page.evaluate(() => { const g = __game; g.setMode('normal'); g.landOn('mars', true); g.start(); g.state.won = true; g.state.arrived = true; for (const p of ['patch', 'engine', 'fueltank', 'computer']) g.state.fixed[p] = true; g.closePanels(); g.pending(); g.profile.coins = 2000; g.profile.badges = Object.assign(g.profile.badges || {}, { trade: 1, raid: 1, clan: 1, visit: 1, crate: 1, rich: 1, mini: 1 }); g.state.clock = 0.3 * 14 * 60;
       for (const [k, n] of Object.entries({ gold: 10, gem: 3, crystal: 12, iron: 20 })) g.give(k, n, true); });
   };
   const book = async (sub) => { await page.evaluate((sub) => { const g = __game; g.social.setSub(sub); g.setBookTab('_social'); g.openPanel('bookPanel'); g.renderBook(); }, sub); await page.waitForTimeout(400); };

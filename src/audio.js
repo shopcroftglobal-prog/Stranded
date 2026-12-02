@@ -105,5 +105,7 @@ export const sfx = {
   shoot: () => { noise(0.15, 2400, 1, 0.3); tone(700, 0.12, 0.05, 'sine', 0, 0.4); },
   boom: () => { noise(0.6, 150, 0.5, 1.6, 'lowpass'); },
   scan: () => { tone(440, 0.6, 0.06, 'sine', 0, 3); tone(880, 0.5, 0.04, 'sine', 0.1, 2); },
+  sparkle: () => { [1568, 2093, 2637, 3136, 2637].forEach((f, i) => tone(f, 0.28, 0.045, 'sine', i * 0.055)); tone(4186, 0.4, 0.02, 'triangle', 0.3); },
+  click: () => { noise(0.03, 3000, 1, 0.5, 'highpass'); tone(1800, 0.03, 0.05, 'square', 0.02); },
   win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.09, 'triangle', i * 0.14)); },
 };
