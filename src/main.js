@@ -19,6 +19,9 @@ import { createMerchant } from './merchant.js';
 import { createRaiders } from './raiders.js';
 import { createRival } from './rival.js';
 import { createHatchery } from './hatchery.js';
+import { createRuins, decorate as decorateRuins } from './ruins.js';
+import { createEvents } from './events.js';
+import { createSeason, seasonReady } from './season.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
 import { hash3 } from './noise.js';
@@ -240,7 +243,7 @@ function applyLook(id) {
 function setupWorld(save, arriving = false) {
   if (world) for (const c of world.chunks.values()) if (c.mesh) { scene.remove(c.mesh); c.mesh.geometry.dispose(); }
   world = new World(look, inCamp ? 777 : undefined);
-  if (!inCamp) world.decorate = decorateVillages;
+  if (!inCamp) world.decorate = (w, cx, cz, put) => { decorateVillages(w, cx, cz, put); decorateRuins(w, cx, cz, put); };
   if (typeof vill !== 'undefined') { vill.clear(); herd.clear(); signs.clear(); sling.clear(); }
   if (typeof robot !== 'undefined') { robot.reset(); for (const f of resetHooks) f(); }
   if (inCamp || team) { const set0 = world.set.bind(world); world.set = (x, y, z, id, rec = true) => { set0(x, y, z, id, rec); if (rec && friends) friends.blockChanged(x, y, z, id); }; }
@@ -637,7 +640,7 @@ function drink(item) {
 function updateFx(dt) {
   const fx = state.fx || {};
   if (!panelOpen()) for (const k in fx) { if (fx[k] > 0) { fx[k] -= dt; if (fx[k] <= 0) { delete fx[k]; toast(`${FX_NAMES[k]} wore off.`); } } }
-  const ride = typeof mounts !== 'undefined' && mounts.riding ? mounts.ride() : null;
+  const ride = G.mounts && G.mounts.riding ? G.mounts.ride() : null;
   player.speedMul = (fx.speed > 0 ? 1.5 : 1) * (ride ? ride.speed : 1);
   player.jumpMul = (fx.jump > 0 ? 1.45 : 1) * (ride ? ride.jump : 1);
   if (fx.night > 0) { amb.intensity = Math.max(amb.intensity, 1.3); nightCover.material.opacity *= 0.25; }
@@ -738,7 +741,7 @@ const G = {
   coins: () => profile.coins, fxOn: (k) => !!(state.fx && state.fx[k] > 0),
   hearts: (x, y, z) => bits.burst(x - 0.5, y - 0.5, z - 0.5, [new THREE.Color(0xff6a9a), new THREE.Color(0xffb0cc)]),
   touch: TOUCH, splash: (x, y, z) => bits.burst(x - 0.5, y - 0.3, z - 0.5, [new THREE.Color(0x9ad8f0), new THREE.Color(0xffffff)]),
-  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
   addPanel: (id) => { extraPanels.push(id); }, robotOwnsBuddy: true,
   onKill: (e) => { for (const f of killHooks) f(e); },
   home: () => ({ at: !!state.flag && atHome(state, player.pos), lv: homeLv, flag: state.flag, inside: (x, z) => !!state.flag && Math.abs(x - state.flag.x - 0.5) <= HOME_R + 0.5 && Math.abs(z - state.flag.z - 0.5) <= HOME_R + 0.5 }),
@@ -764,7 +767,7 @@ const statusHooks = [];    // one line of news under the bars (merchant ship, ca
 const resetHooks = [];     // clear things when you change worlds
 G.renderBook = () => renderBook();
 const mounts = createMounts(G, adv), merchant = createMerchant(G, adv), raiders = createRaiders(G, adv), rival = createRival(G, adv), hatchery = createHatchery(G, adv);
-G.onDragon = (w) => hatchery.onDragon(w);
+G.onDragon = (w) => hatchery.onDragon(w); G.mounts = mounts;
 killHooks.push((e) => raiders.onKill(e));
 frameHooks.push((dt) => { if (inCamp || team) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
 frameHooks.push((dt) => { if (!inCamp) hatchery.update(dt); });
@@ -772,6 +775,14 @@ useHooks.push(() => mounts.use(), () => merchant.use());
 hintHooks.push(() => merchant.hint(), () => mounts.hint());
 statusHooks.push(() => rival.status(), () => merchant.status());
 resetHooks.push(() => { mounts.clear(); merchant.reset(); raiders.reset(); rival.reset(); });
+const ruins = createRuins(G, adv), events = createEvents(G, adv), season = createSeason(G);
+G.points = (n) => season.add(n); G.season = season;
+G.airMul = () => events.airMul();
+const blockUseHooks = [(hit) => ruins.useBlock(hit)];
+frameHooks.push((dt) => { if (inCamp || team) return; ruins.update(dt); events.update(dt); });
+statusHooks.push(() => events.status(), () => ruins.status());
+resetHooks.push(() => events.reset());
+extraTabs.push({ id: '_season', label: () => { const n = seasonReady(); return `Season${n ? ` (${n}!)` : ''}`; }, render: (sum, L) => season.render(sum, L) });
 extraTabs.push({ id: '_dragons', label: () => 'Dragons', render: (sum, L) => hatchery.render(sum, L) });
 extraTabs.push({ id: '_robot', label: () => hasRobot() ? `Buddy${packCount() ? ` (${packCount()})` : ''}` : 'Buddy', render: renderRobot });
 function needWords(need, coins) { return [...Object.entries(need).map(([k, n]) => `<span class="${has(k) >= n ? '' : 'need'}">${n} ${ITEMS[k].name}</span>`), coins ? `<span class="${profile.coins >= coins ? '' : 'need'}">${coins} coins</span>` : ''].filter(Boolean).join(', '); }
@@ -1791,6 +1802,7 @@ function updateDig(dt) {
     bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id));
     sfx.break(b.time > 1.5);
     if (b.item) give(b.item, 1);
+    if (b.item && events.double()) give(b.item, 1, true);
     if (hit.id === B.SOIL) farm.soilGone(hit.x, hit.y, hit.z);
     if (b.loot) openSupply();
     if (hit.id === B.RIG) { const st = removeRig(look.planet.id, hit.x, hit.y, hit.z); for (const it in st) give(it, st[it], true); markSeen(); toast('You picked up the rig and everything it dug.'); }
@@ -1865,6 +1877,7 @@ function useAction() {
   if (BLOCKS[hit.id].ship) { if (inCamp) { toast('This ship stays in the Friends\' camp. To go back to your worlds, use Pick another world in the pause menu.'); return; } openPanel('shipPanel'); return; }
   if (inCamp && BLOCKS[hit.id].use === 'beacon') { toast('No waves in the Friends\' camp. It is a safe place to build together.'); return; }
   const use = BLOCKS[hit.id].use;
+  if (!inCamp) for (const f of blockUseHooks) if (f(hit, use)) return;
   if (use === 'beacon' && creative()) { toast('No waves in Creative mode. Play in Survival or Hardcore to fight them.'); return; }
   if (use === 'beacon') { openPanel('beaconPanel'); return; }
   if (use === 'stove') { openPanel('stovePanel'); return; }
@@ -2425,7 +2438,7 @@ function renderLevel() {
 }
 function openPrizes() { if (launchT < 0 && !race.active) openPanel('prizePanel'); }
 $('prizeBtn').onclick = openPrizes;
-quests = createQuests({ toast: (t) => toast(t), banner: (a, b) => banner(a, b), give: (k, n) => give(k, n, true), sfx });
+quests = createQuests({ toast: (t) => toast(t), banner: (a, b) => banner(a, b), give: (k, n) => give(k, n, true), sfx, points: (n) => season.add(n) });
 
 // ---- getting out of deep holes
 let upTold = false;
@@ -2917,7 +2930,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 
 // hooks for automated testing and screenshots
 window.__game = {
-  mounts, merchant, raiders, rival, hatchery,
+  mounts, merchant, raiders, rival, hatchery, ruins, events, season,
   signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
@@ -2944,7 +2957,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V35');
+  tmVisit('V36');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

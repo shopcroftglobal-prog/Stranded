@@ -3,6 +3,12 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 36: sky events, old ruins and the season road
+
+- **Sky events** every few minutes: **Gold meteor rain** (glowing rocks fall and leave Gold, Purple crystal or a Gem; don't stand under them), **Solar storm** (for a minute every block you dig counts double, but air runs out twice as fast outside), **Cargo pod** (a pod crashes nearby; reach the blue light within 90 seconds for its loot) and **Find swarm** (lots of friendly finds at once). The top right shows how long is left.
+- **Old ruins** under the ground on every world. The first one is about 110 blocks west of the ship (the top right shows the way). Go down the stairs, jump the **spike pit**, get past the **dart walls**, then press the **Sun, Moon and Star switches** in the order the old carvings above them show. Wrong order and they reset. The gate opens to a treasure room with two **Old chests** (coins, Gold, Gems, sometimes a Lucky crate or an Old key). Ruin walls cannot be dug through.
+- **Season road** (book, Season page): a free prize road that starts over every month with a new name (December is Snow season). Everything you do earns season points; every 100 points opens the next of 30 prizes, with Lucky crates every 5 and Dragon scales at 10 and 20. (Only the free road. A paid road would need a payment service, so it is not built.)
+
 ## New in Version 35: merchant ship, night raiders, rides, Dash and baby dragons
 
 - **Merchant ship**: a travelling shop lands near your home (or ship) for 4 minutes, every 25 minutes of real time. The top right shows when it comes next. It sells rare things (Dragon scales, Star shards, Moon pearls, Lucky crates, Gems, Saddles, Box locks...) and pays double for one kind of thing each visit.

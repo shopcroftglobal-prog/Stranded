@@ -599,6 +599,51 @@ TILES.signTop = (i, j) => {
   if (i === 0 || j === 0 || i === 15 || j === 15) return '#4a4e56';
   return pick(['#7d838c', '#737981', '#868c94'], hash(i, Math.floor(j / 2), 232));
 };
+
+// ---- old ruins (Version 36): worn grey-green bricks, glowing symbols, chests
+TILES.oldBrick = (i, j) => {
+  const row = Math.floor(j / 4), off = row % 2 ? 4 : 0;
+  if (j % 4 === 3 || (i + off) % 8 === 7) return '#2a2e2a';
+  return pick(['#5a6458', '#525c50', '#646e60', '#4e5a4e'], hash(Math.floor((i + off) / 8), row, 300) * 0.5 + hash(i, j, 301) * 0.5);
+};
+TILES.oldBrickTop = (i, j) => (i % 8 === 7 || j % 8 === 7 ? '#2a2e2a' : pick(['#5a6458', '#525c50', '#646e60'], hash(i, j, 302)));
+TILES.oldLamp = (i, j) => {
+  if (i === 0 || j === 0 || i === 15 || j === 15) return '#2a2e2a';
+  const d = Math.hypot(i - 7.5, j - 7.5);
+  return d < 3 ? ['#fff0b0', '#ffe080'] : d < 5 ? ['#ffc060', '#c08020'] : pick(['#5a6458', '#525c50'], hash(i, j, 303));
+};
+TILES.oldSpikeTop = (i, j) => ((i % 4 === 1 || i % 4 === 2) && (j % 4 === 1 || j % 4 === 2) ? (i % 4 === 1 && j % 4 === 1 ? '#e8e0d0' : '#9a948a') : '#2a2420');
+TILES.dart = (i, j) => {
+  const base = TILES.oldBrick(i, j);
+  for (const [a, b] of [[4, 5], [11, 5], [4, 11], [11, 11]]) { const d = Math.hypot(i - a, j - b); if (d < 1.2) return '#0a0a0a'; if (d < 2) return '#7a3a2a'; }
+  return base;
+};
+TILES.oldGate = (i, j) => {
+  if (i % 5 === 0) return '#3a3020';
+  if (j === 2 || j === 13) return '#8a7a50';
+  return pick(['#6a5a38', '#5e5032', '#74643e'], hash(Math.floor(i / 5), j, 304));
+};
+const symbol = (kind, lit) => (i, j) => {
+  const base = lit ? pick(['#3a4238', '#343c32'], hash(i, j, 305)) : pick(['#5a6458', '#525c50'], hash(i, j, 306));
+  if (i === 0 || j === 0 || i === 15 || j === 15) return '#2a2e2a';
+  const col = kind === 'sun' ? ['#ffb040', '#ff9020'] : kind === 'moon' ? ['#b0d8ff', '#80b0ff'] : ['#e8a0ff', '#c070ff'];
+  const g = lit ? col : col[0];
+  const x = i - 7.5, y = j - 7.5, d = Math.hypot(x, y);
+  if (kind === 'sun') { if (d < 3.2) return g; if (d < 6 && (Math.abs(x) < 0.8 || Math.abs(y) < 0.8 || Math.abs(Math.abs(x) - Math.abs(y)) < 0.8)) return g; }
+  if (kind === 'moon') { if (d < 5 && Math.hypot(x - 2.2, y - 1.2) > 3.6) return g; }
+  if (kind === 'star') { const a = Math.atan2(y, x), r = 2.4 + 3.2 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3); if (d < r) return g; }
+  return base;
+};
+TILES.swSun = symbol('sun', true); TILES.swMoon = symbol('moon', true); TILES.swStar = symbol('star', true);
+TILES.markSun = symbol('sun', false); TILES.markMoon = symbol('moon', false); TILES.markStar = symbol('star', false);
+TILES.chest = (i, j) => {
+  if (j === 0 || j === 15 || i === 0 || i === 15) return '#3a2414';
+  if (j === 5) return '#c8a040';
+  if (i >= 6 && i <= 9 && j >= 4 && j <= 8) return j === 6 && (i === 7 || i === 8) ? '#3a2414' : '#e8c060';
+  return pick(['#7a5234', '#6a4428', '#845a3a'], hash(i, Math.floor(j / 3), 307));
+};
+TILES.chestTop = (i, j) => (i === 0 || j === 0 || i === 15 || j === 15 ? '#3a2414' : i === 7 || i === 8 ? '#c8a040' : pick(['#7a5234', '#6a4428'], hash(i, j, 308)));
+TILES.chestOpenTop = (i, j) => (i === 0 || j === 0 || i === 15 || j === 15 ? '#3a2414' : i < 2 || j < 2 || i > 13 || j > 13 ? '#7a5234' : '#140a06');
 export const TILE_NAMES = Object.keys(TILES);
 export const ATLAS_COLS = 8;
 const ROWS = Math.ceil(TILE_NAMES.length / ATLAS_COLS);

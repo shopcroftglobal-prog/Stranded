@@ -451,3 +451,20 @@ RECIPES.push(
   { out: 'saddle', n: 1, need: { sheet: 3, rock: 4 }, note: 'Lets you ride a creature you have tamed. Use it next to the creature.', once: true },
   { out: 'lock', n: 2, need: { sheet: 1, gold: 1 }, note: 'Use it on a Storage box to lock it. Night raiders cannot open locked boxes.' },
 );
+
+// ---------------------------------------------------------------- Version 36: old ruins under the ground
+Object.assign(B, { OLDBRICK: 160, OLDLAMP: 161, OLDSPIKE: 162, DART: 163, OLDGATE: 164, SW_SUN: 165, SW_MOON: 166, SW_STAR: 167, MARK_SUN: 168, MARK_MOON: 169, MARK_STAR: 170, OLDCHEST: 171, OLDCHEST_OPEN: 172 });
+def(B.OLDBRICK, { name: 'Old brick', tiles: { top: 'oldBrickTop', side: 'oldBrick', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDLAMP, { name: 'Old lamp', tiles: 'oldLamp', breakable: false });
+def(B.OLDSPIKE, { name: 'Old spikes', tiles: { top: 'oldSpikeTop', side: 'oldBrick', bottom: 'oldBrickTop' }, breakable: false, hurts: true });
+def(B.DART, { name: 'Dart wall', tiles: { top: 'oldBrickTop', side: 'dart', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDGATE, { name: 'Old gate', tiles: 'oldGate', breakable: false });
+def(B.SW_SUN, { name: 'Sun switch', tiles: { top: 'oldBrickTop', side: 'swSun', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.SW_MOON, { name: 'Moon switch', tiles: { top: 'oldBrickTop', side: 'swMoon', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.SW_STAR, { name: 'Star switch', tiles: { top: 'oldBrickTop', side: 'swStar', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.MARK_SUN, { name: 'Old carving (sun)', tiles: { top: 'oldBrickTop', side: 'markSun', bottom: 'oldBrickTop' }, breakable: false });
+def(B.MARK_MOON, { name: 'Old carving (moon)', tiles: { top: 'oldBrickTop', side: 'markMoon', bottom: 'oldBrickTop' }, breakable: false });
+def(B.MARK_STAR, { name: 'Old carving (star)', tiles: { top: 'oldBrickTop', side: 'markStar', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDCHEST, { name: 'Old chest', tiles: { top: 'chestTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false, use: 'oldchest' });
+def(B.OLDCHEST_OPEN, { name: 'Old chest (empty)', tiles: { top: 'chestOpenTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false });
+Object.assign(ITEMS, { oldkey: { name: 'Old key', rare: true } });

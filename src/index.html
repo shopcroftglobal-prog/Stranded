@@ -362,6 +362,11 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
 #bossBar { position: absolute; left: 50%; top: 136px; transform: translateX(-50%); width: min(460px, 70vw); padding: 6px 10px; text-align: center; }
 #bossBar b { color: #ffd060; font-size: 18px; } #bossBar .bbar { height: 12px; margin-top: 4px; background: #1a0905; border: 1px solid #6e2d18; position: relative; }
 #bossBar .bbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ff6a4a, #c4302a); transition: width .15s; }
+.seasonBar { position: relative; height: 22px; background: #1a0905; border: 1px solid #6e2d18; margin: 4px 0 8px; }
+.seasonBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ffd060, #c48a1a); } .seasonBar span { position: relative; display: block; text-align: center; font-size: 13px; line-height: 22px; }
+.seasonGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
+.stier { display: grid; gap: 1px; justify-items: center; padding: 4px 2px; font-size: 11px; opacity: 0.55; } .stier b { font-size: 14px; } .stier img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: middle; }
+.stier em { font-style: normal; color: #7dff9a; min-height: 13px; } .stier.open { opacity: 1; border-color: #ffd060; } .stier.got { opacity: 0.6; border-color: #7dff9a; } .stier.big { background: #3a1e0c; }
 .jobHead { margin: 14px 0 4px; font-size: 16px; color: #ffd7b0; font-weight: 600; }
 .streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 4px 0 8px; }
 .sday { border: 1px solid #4a2416; padding: 4px 2px; text-align: center; font-size: 11px; display: grid; gap: 2px; justify-items: center; background: #1a0b08; }
