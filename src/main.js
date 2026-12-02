@@ -1032,7 +1032,11 @@ G.dashCamp = (x, z) => dashCamp(x, z);
 G.relandHere = (light) => {
   if (station || visiting || inCamp || team) return;
   if (light) { look.planet = planetById(look.planet.id); renderGoal(); return; }
-  writeSave(); applyLook(look.planet.id); setupWorld(loadSave()); updateChunks(200); renderGoal(); renderStatus();
+  writeSave(); applyLook(look.planet.id); setupWorld(loadSave()); updateChunks(200);
+  // the ground changed shape: stand on top of it again, next to the ship
+  Object.assign(player.pos, { x: -6.5, y: world.surfaceY(-7, 6) + 1, z: 6.5 });
+  player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); player.pitch = -0.05;
+  renderGoal(); renderStatus(); writeSave();
 };
 extraTabs.push({ id: '_social', label: () => 'Friends', render: (sum, L) => social.render(sum, L), show: () => state.won || inCamp || team });
 extraTabs.push({ id: '_yard', label: () => 'Ship builder', render: (sum, L) => shipyard.render(sum, L), show: () => state.won });
