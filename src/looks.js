@@ -1,6 +1,6 @@
 // How each world is drawn and shaped. Real numbers live in planets.js;
 // worldParams() turns them into terrain, ore and light settings.
-import { planetById, starColor, starSizeDeg } from './planets.js';
+import { planetById, starColor, starSizeDeg, baseOf } from './planets.js';
 
 // Block colours per world (our own palettes). Keys match textures.js.
 const PALS = {
@@ -121,8 +121,8 @@ const SKIES = {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function worldParams(id) {
-  const p = planetById(id), r = p.real;
+export function worldParams(wid) {
+  const p = typeof wid === 'object' ? wid : planetById(wid), r = p.real, id = p.like || baseOf(p.id);
   const g = r.gravity;
   // Mountains are lower on heavy worlds and taller on light ones.
   const lift = clamp(Math.sqrt(0.38 / g), 0.45, 1.6);
@@ -169,5 +169,80 @@ export function worldParams(id) {
   sky.starRGB = sc;
   sky.sunDeg = starSizeDeg(p);
 
-  return { planet: p, terrain: t, ores, sky, pal: PALS[id] || {}, gravity: g };
+  const pal = { ...(PALS[id] || {}) };
+  if (p.custom) wildLook(p.custom, t, ores, sky, pal);
+  return { planet: p, terrain: t, ores, sky, pal, gravity: g };
 }
+
+// ---------------------------------------------------------------- wild worlds: the planet maker's choices
+// c: { hue, sat, sky, things, hills, sea, rich, rare }  (see wilds.js)
+function hexHsl(n) {
+  const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); l = clamp(l, 0, 1);
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return (f(0) << 16) | (f(8) << 8) | f(4);
+}
+// give a colour a new hue, keeping how light it is
+export function recolour(n, hue, sat = 1, mix = 1) {
+  const [h, s, l] = hexHsl(n);
+  if (hue == null) return n;
+  const dh = ((hue - h + 540) % 360) - 180;
+  return hslHex(h + dh * mix, s + (Math.max(0.35, s) * sat - s) * mix, l);
+}
+const SURFACE_KEYS = new Set(['redTop', 'redSide', 'dust', 'dustLine', 'rock', 'rockEdge']);
+function wildLook(c, t, ores, sky, pal) {
+  // land
+  const hills = c.hills == null ? 1 : c.hills;
+  t.amp *= hills; t.ridge *= hills;
+  if (t.land && t.land.volcano && t.land.volcano.big) { t.land = { ...t.land, volcano: { ...t.land.volcano } }; delete t.land.volcano.big; }
+  if (t.land && t.land.cap) { t.land = { ...t.land }; delete t.land.cap; delete t.land.tracks; }
+  if (c.sea === 'none') { t.sea = 0; t.liquid = false; t.lava = false; }
+  if (c.sea === 'water') { t.sea = 29; t.liquid = true; t.lava = false; }
+  if (c.sea === 'lava') { t.sea = 28; t.liquid = true; t.lava = true; }
+  // ores: richer planets have more of everything good
+  const k = (c.rich || 1) - 1;
+  ores.iron -= 0.03 * k; ores.crystal -= 0.035 * k; ores.ice -= 0.02 * k;
+  if (c.rare === 'gold') ores.gold = 0.72 - 0.035 * k;
+  if (c.rare === 'salt') ores.salt = true;
+  if (c.rare === 'glass') ores.glass = true;
+  if (c.rare === 'crystal') ores.crystal -= 0.04;
+  // colours of the ground (the surface fully, the deep rock a little)
+  if (c.hue != null) {
+    const base = { ...MARS_LIKE, ...pal };
+    for (const key in base) {
+      const v = base[key], mix = SURFACE_KEYS.has(key) ? 1 : key === 'stone' || key === 'stoneFleck' || key === 'oreBase' || key === 'deep' || key === 'deepVein' ? 0.35 : 0;
+      if (!mix) continue;
+      const tint = (hx) => '#' + recolour(parseInt(hx.slice(1), 16), c.hue, c.sat == null ? 1 : c.sat, mix).toString(16).padStart(6, '0');
+      pal[key] = Array.isArray(v) ? v.map(tint) : tint(v);
+    }
+  }
+  // sky
+  if (c.sky != null) {
+    for (const key of ['horizon', 'fog']) sky[key] = recolour(sky[key], c.sky, 1.1, 1);
+    sky.top = recolour(sky.top, c.sky, 1, 0.8);
+    sky.hemi = [recolour(sky.hemi[0], c.sky, 1, 0.6), sky.hemi[1], sky.hemi[2]];
+    sky.amb = [recolour(sky.amb[0], c.sky, 1, 0.5), sky.amb[1]];
+    if (c.sun != null) sky.sun = recolour(0xfff0dc, c.sun, 0.6, 0.5);
+  }
+  sky.bodies = (sky.bodies || []).filter(b => b !== 'jupiter' && b !== 'io' && b !== 'neighbours' && b !== 'earth');
+  if (c.things) sky.bodies = { none: [], moons: ['marsMoons'], rings: ['ring', 'milkyway'], galaxy: ['milkyway', 'andromeda'] }[c.things] || sky.bodies;
+}
+// the Mars colours (the base every palette starts from); a copy of the surface part of textures.js
+const MARS_LIKE = {
+  redTop: ['#c4562a', '#b84d25', '#d0663a', '#a94422', '#d9764a'],
+  redSide: ['#9e3f20', '#8f381c', '#ab4a28', '#7e3218'],
+  dust: ['#8a3a1e', '#7a331b', '#954426', '#6e2d18'],
+  stone: ['#4a3632', '#3e2d2a', '#56403a', '#33262a'],
+  rock: ['#958a84', '#877b75', '#a39892', '#7a6e68'],
+  oreBase: ['#3d2d33', '#352730', '#45343a'],
+  deep: ['#1d1416', '#241a1b', '#181012'],
+  dustLine: '#62291a', stoneFleck: '#6a5048', rockEdge: '#5e524d', deepVein: '#4a1612',
+};

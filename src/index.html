@@ -405,6 +405,19 @@ body.photo #photoBar { display: flex; }
 #photoBar button.big { font-size: 16px; padding: 8px 16px; background: #5a2614; }
 #photoFlash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
 #photoFlash.go { animation: pflash 0.5s ease-out; } @keyframes pflash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+/* Version 40: your own planet */
+.maker { background: linear-gradient(160deg, #1c1830, #1a1214); border: 2px solid #6a5a9a; border-radius: 8px; padding: 10px; }
+.maker .mkTop { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.maker .mkTop > div { flex: 1; min-width: 180px; }
+.maker #mkPrev { width: 240px; max-width: 100%; height: auto; image-rendering: pixelated; border: 2px solid #3a3050; border-radius: 6px; background: #000; }
+.maker #mkName { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; background: #0e0a10; color: #ffe8d0; border: 2px solid #6a5a9a; border-radius: 4px; margin: 4px 0; }
+.maker .mkRow { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; flex-wrap: wrap; }
+.maker .mkRow > b { min-width: 110px; font-size: 12px; color: #d8c8ff; }
+.maker .mkRow > span { display: flex; flex-wrap: wrap; gap: 4px; }
+.maker .mkRow button { padding: 3px 8px; font-size: 11px; background: #2a2236; border: 1px solid #4a3e66; }
+.maker .mkRow button.on { background: #7a5ac8; border-color: #c8b0ff; color: #fff; }
+.claimRow { border: 2px solid #c8503a; background: #2a1210; }
+.wildHead .nm { color: #c8b0ff; }
 .pilotCard { background: linear-gradient(135deg, #3a2418, #1e1614); border: 2px solid #8a6a3a; border-radius: 8px; padding: 10px; }
 .pilotCard .pcTop { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .pilotCard #pcFace { width: 48px; height: 60px; image-rendering: pixelated; background: #120c0a; border-radius: 4px; }
 .pilotCard #pcName { font-size: 18px; } .pcBadges { display: flex; gap: 5px; flex-wrap: wrap; margin-left: auto; }

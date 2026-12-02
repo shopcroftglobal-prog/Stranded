@@ -466,5 +466,5 @@ export function createSocial(G) {
   }
   const status = () => (raid ? `${raid.size > 1 ? 'Team raid' : 'Raid'}: ${raid.left} of ${raid.all} left · ${Math.ceil(raid.t)} s` : '');
   const reset = () => { raid = null; };
-  return { render, track, update: updateRaid, onKill: raidKill, onTeamRaid, status, reset, startRaid, setSub: (s) => { sub = s; }, online, get raid() { return raid; }, npcListings, listItem, buy, collect, makeClan, joinClan, leaveClan, myScores, VALUE };
+  return { net: () => (online() ? { db, me } : null), fetchOnce, refresh, render, track, update: updateRaid, onKill: raidKill, onTeamRaid, status, reset, startRaid, setSub: (s) => { sub = s; }, online, get raid() { return raid; }, npcListings, listItem, buy, collect, makeClan, joinClan, leaveClan, myScores, VALUE };
 }

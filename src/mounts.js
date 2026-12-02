@@ -1,6 +1,7 @@
 // Rideable creatures: every world has one wild kind. Feed it its favourite food a few
 // times to tame it, keep a Saddle in your bag, then Use it to climb on. Each one rides
 // differently: fast runners, big jumpers, and gliders that float down slowly.
+import { aliasable } from './planets.js';
 import * as THREE from 'three';
 import { ITEMS } from './blocks.js';
 import { pixelBox as box, pixelAt as at } from './enemies.js';
@@ -18,6 +19,7 @@ export const MOUNTS = {
   tide: { name: 'Tide turtle', food: 'rawfish', feeds: 2, speed: 1.4, jump: 1.2, shape: 'beetle', c: ['#2a8ab0', '#e0f8ff', '#0a3a5a'], note: 'Slow but steady.' },
   ring: { name: 'Ring bird', food: 'gold', feeds: 2, speed: 1.9, jump: 1.6, glide: true, shape: 'wing', c: ['#b88a28', '#ffe8a0', '#5a3a08'], note: 'Glides on golden wings.' },
 };
+aliasable(MOUNTS);
 
 function makeMount(id) {
   const M = MOUNTS[id] || MOUNTS.mars, [a, b, d] = M.c;

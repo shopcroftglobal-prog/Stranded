@@ -1,5 +1,6 @@
 // Everything that happens after you land: health and air, day and night, storms,
 // waves of creatures, dragons, friendly finds, the Trader, the scanner and your lost bag.
+import { aliasable, baseOf } from './planets.js';
 import * as THREE from 'three';
 import { B, BLOCKS, ITEMS } from './blocks.js';
 import { ENEMIES, BIG, makeEnemy, animateEnemy } from './enemies.js';
@@ -21,6 +22,7 @@ export const STAGES = [
 export const stageOf = (n) => STAGES[Math.min(4, Math.floor((n - 1) / 10))];
 // real day length (scaled down). Worlds that always face their star have no night.
 const DAY = { mars: 14 * 60, moon: 30 * 60, europa: 16 * 60, glass: 12 * 60, tide: 16 * 60, ring: 10 * 60 };
+aliasable(DAY);
 export const DRAGONS = {
   mars: { name: 'Dust dragon', hp: 420, speed: 3.0, special: 'gust', says: 'The Dust dragon comes out of the storm!' },
   moon: { name: 'Crater dragon', hp: 460, speed: 2.6, special: 'leap', says: 'The Crater dragon leaps down from the crater rim!' },
@@ -32,6 +34,7 @@ export const DRAGONS = {
   tide: { name: 'Wave dragon', hp: 880, speed: 3.2, special: 'dive', says: 'The sea boils. The Wave dragon is here!' },
   ring: { name: 'Gold dragon', hp: 960, speed: 3.0, special: 'gust', says: 'A shadow falls across the ring. The Gold dragon comes down!' },
 };
+aliasable(DRAGONS);
 
 // Friendly finds: where they live and what they give
 export const FINDS = {
@@ -736,7 +739,7 @@ export function createAdventure(G) {
     const id = W(), s = S();
     const deep = P().y < surface(P().x, P().z) - 6;
     return Object.entries(FINDS).filter(([k, f]) => {
-      if (f.worlds !== 'all' && !f.worlds.includes(id)) return false;
+      if (f.worlds !== 'all' && !f.worlds.includes(baseOf(id))) return false;
       if (f.storm && !(s.storm && s.storm.on)) return false;
       if (f.dark && !isDark()) return false;
       if (f.deep && !deep) return false;

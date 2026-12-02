@@ -25,13 +25,15 @@ const MORE = [
   { id: 'photo', name: 'Photographer', note: 'Take a photo in photo mode (P).' },
   { id: 'streak30', name: 'Every day for a month', note: 'Come back 30 days in a row.' },
   { id: 'galaxy', name: 'Galaxy traveller', note: 'Reach the Andromeda galaxy.' },
+  { id: 'claim', name: 'Planet owner', note: 'Conquer a wild planet and make it your own.' },
+  { id: 'visitplanet', name: 'Space tourist', note: "Fly to another pilot's planet." },
 ];
 for (const b of MORE) if (!BADGES.some(x => x.id === b.id)) BADGES.push(b);
 // how hard each badge is: bronze (easy), silver, gold (hard)
 export const TIER = {
   firstdig: 1, fixed: 1, wave10: 2, wave25: 2, dragon: 3, dragons6: 3, worlds: 3, legend: 3, treasure: 2, rigs3: 2, starhome: 3, castle: 2, racewin: 2,
   friend: 1, rich: 1, book30: 2, streak7: 2, pet: 1, quests: 1, buddy: 1, mini: 2, tame: 1, raider: 1, dash: 2, hatch: 3, ruin: 2, event: 1, crate: 1,
-  season10: 2, season30: 3, shipbuild: 2, station: 3, clan: 1, trade: 1, visit: 1, raid: 2, photo: 1, streak30: 3, galaxy: 3,
+  season10: 2, season30: 3, shipbuild: 2, station: 3, clan: 1, trade: 1, visit: 1, raid: 2, photo: 1, streak30: 3, galaxy: 3, claim: 3, visitplanet: 1,
 };
 const TIER_NAME = { 1: 'Bronze', 2: 'Silver', 3: 'Gold' };
 const ON_TRACK = { raider: 'raider', rival: 'dash', hatch: 'hatch', ruin: 'ruin', event: 'event', crate: 'crate', shipbuild: 'shipbuild', trade: 'trade' };

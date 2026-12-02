@@ -3,6 +3,7 @@
 // - Dig: flies to ore near you, digs it and carries it in its own pack
 // - Guard: stays at your home (or the ship) and zaps creatures and raiders
 // Left on Dig, Buddy keeps digging while the game is closed.
+import { aliasable } from './planets.js';
 import * as THREE from 'three';
 import { B, BLOCKS, ITEMS } from './blocks.js';
 import { makeBuddy, animate } from './characters.js';
@@ -26,6 +27,7 @@ const ORE = () => [B.GOLD, B.GLASS, B.SALT, B.CRYSTAL, B.IRON, B.ICE].filter(x =
 const ORE_VALUE = () => ({ [B.GOLD]: 6, [B.GLASS]: 5, [B.SALT]: 5, [B.CRYSTAL]: 4, [B.IRON]: 3, [B.ICE]: 1 });
 // what Buddy digs while you are away, per world
 const AWAY = { mars: ['iron', 'iron', 'ice', 'crystal', 'rock'], moon: ['iron', 'glass', 'rock', 'crystal'], europa: ['ice', 'ice', 'salt', 'crystal'], proxima: ['iron', 'gold', 'crystal', 'rock'], trappist1e: ['ice', 'iron', 'crystal'], lhs1140b: ['iron', 'gold', 'ice', 'crystal'] };
+aliasable(AWAY);
 const AWAY_MIN = 5;           // minutes per find while away
 
 export const robotInfo = () => profile.robot || (profile.robot = { lv: 1, job: 'follow', pack: {}, seen: 0, world: null });

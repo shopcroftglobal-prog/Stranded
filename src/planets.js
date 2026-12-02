@@ -204,3 +204,23 @@ export function starColor(teff) {
   const c = (v) => Math.max(0, Math.min(255, v)) / 255;
   return [c(r), c(g), c(b)];
 }
+
+// ---------------------------------------------------------------- wild worlds (Version 40)
+// Made-up planets out in wild space. Each one is built "like" one of the worlds above
+// (its kind of land), with its own name, colours, sky, mountains, seas, gravity and ores.
+// Tables keyed by world id (dragons, creature skins, music...) borrow the entry of that world.
+export const LIKE = {};
+const ALIAS = [];
+export const baseOf = (id) => LIKE[id] || id;
+export function aliasable(t) {
+  ALIAS.push(t);
+  for (const id in LIKE) if (t[id] === undefined && t[LIKE[id]] !== undefined) t[id] = t[LIKE[id]];
+  return t;
+}
+export function addWorld(p) {
+  const i = PLANETS.findIndex(x => x.id === p.id);
+  if (i >= 0) PLANETS[i] = p; else PLANETS.push(p);
+  LIKE[p.id] = p.like;
+  for (const t of ALIAS) { if (t[p.like] !== undefined) t[p.id] = t[p.like]; else delete t[p.id]; }
+  return p;
+}

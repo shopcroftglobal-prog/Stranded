@@ -1,6 +1,7 @@
 // Baby dragons. Beating a world's dragon gives you its egg the first time (and sometimes again
 // after that). Put an egg in the nest and it hatches after 10 minutes of play. Baby dragons
 // fly along with you and puff little flames at creatures. Collect all nine.
+import { aliasable, baseOf } from './planets.js';
 import * as THREE from 'three';
 import { ITEMS } from './blocks.js';
 import { makeDragon, animate } from './characters.js';
@@ -8,7 +9,8 @@ import { profile, saveProfile, WORLD_ORDER } from './profile.js';
 
 export const HATCH_SECS = 600;
 export const BABY_NAMES = { mars: 'Dusty', moon: 'Pebble', europa: 'Frost', proxima: 'Ember', trappist1e: 'Splash', lhs1140b: 'Boulder', glass: 'Sparkle', tide: 'Ripple', ring: 'Goldie' };
-const EGG = (w) => 'egg_' + w;
+aliasable(BABY_NAMES);
+const EGG = (w) => 'egg_' + baseOf(w);
 
 export function createHatchery(G, adv) {
   const { scene, sfx } = G;

@@ -3,6 +3,13 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 40: your own planet
+
+- **Wild space.** Visit all six starting worlds (Mars, the Moon, Europa, Proxima b, TRAPPIST-1e and LHS 1140 b) and wild space opens on the star map: five made-up planets nobody owns yet, each with its own land, colours, sky and ore. Flying there needs the Star engine.
+- **Conquer a planet.** Land on an unclaimed planet, open the book on the Planets page and press Claim this planet. Beat three waves of guardians (the last has a big Planet guardian) and the planet is yours: +500 coins, 2 Gems and the gold badge Planet owner.
+- **Planet maker.** Name your planet and shape it from scratch: kind of land (red desert, grey craters, cracked ice, fire hills, rocky shores, frozen canyons, crystal peaks, ocean islands or golden dunes), ground colour, sky colour, what hangs in the sky (moons, huge rings, a galaxy), mountains from flat to huge, water or lava seas, gravity, which rare ore and how much. A little picture shows it before you save; press Save my planet to land again and see it.
+- **Your base, shared.** Build your base there with a Home flag as usual. Online, press Share my planet: other pilots see it on their star map, fly there, mine it, fight its waves and walk around your base, all with your colours. Offline, Dash's planet Sunny Rock and Nova's Pink Peaks are always there to visit (badge: Space tourist).
+
 ## New in Version 39: game feel, badges and photo mode
 
 - **Game feel**: time slows right down for a moment when a dragon falls (a shorter slow motion for big bosses), there is a tiny pause when a creature is knocked out, the view kicks and shakes on big hits, and rare ore (Gold, Purple crystal, Salt...) **sparkles and chimes** when it comes into view and when you dig it out. Each one can be turned off in Settings, Game feel.
