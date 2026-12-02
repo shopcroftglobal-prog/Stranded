@@ -624,7 +624,7 @@ export function createAdventure(G) {
       const ud = e.m.userData;
       let moving = 0;
       // a Shelter (home level 2) keeps night creatures out
-      if (!e.wave && !e.raider && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
+      if (!e.wave && !e.raider && !e.teamRaid && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
       if (e.hidden > 0) {
         e.hidden -= dt;
         if (e.hidden <= 0) { e.m.visible = true; G.shake(0.4); sfx.roar(); for (let k = 0; k < 10; k++) burst(e.pos.x + (rnd() - 0.5) * 3, e.pos.y + 1, e.pos.z + (rnd() - 0.5) * 3, 0xbfe3f5); }

@@ -25,6 +25,7 @@ import { createSeason, seasonReady } from './season.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
 import { createShipyard, designBlocks } from './shipyard.js';
+import { createSocial } from './social.js';
 import { hash3 } from './noise.js';
 import { TREASURES, TREASURE_BY_ID, ALL_COUNT, treasureIcon, createTreasures } from './treasures.js';
 import { FAMILY_ITEMS, BUILD_COST, BUILD_RECIPES, recipeFor } from './blocks.js';
@@ -194,6 +195,7 @@ const freshState = () => ({
 let state = freshState();
 let team = null;   // { code, world } when playing a world together
 let station = null;    // { over: world id } while you are up in your space station
+let visiting = null;   // { back, name } while you look around someone's base
 let inCamp = false, friends = null, chat = null, quests = null, pets = null, hooks = null, treasures = null;
 let world, player;
 let playing = false, paused = false;
@@ -202,7 +204,7 @@ let shipMesh = null, launchT = -1, gameIsOver = false;
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function writeSave() {
   saveProfile();
-  if (!world || launchT >= 0 || gameIsOver) return;
+  if (!world || launchT >= 0 || gameIsOver || visiting) return;
   const data = {
     v: 1, state: { ...state, fixed: { ...state.fixed, launch: false } },
     pos: player.pos, yaw: player.yaw, pitch: player.pitch, edits: world.serializeEdits(),
@@ -262,7 +264,7 @@ function setupWorld(save, arriving = false) {
   if (inCamp && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; campKit(); }
   if (profile.testAll && !state.won && !inCamp) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
   if (arriving && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
-  if (!station) { profile.visited[look.planet.id] = true; saveProfile(); }
+  if (!station && !visiting) { profile.visited[look.planet.id] = true; saveProfile(); }
   const struct = shipNow(state.fixed);
   if (!state.arrived) for (const [x, z] of DEBRIS) struct.set(`${x},${world.column(x, z).h + 1},${z}`, B.METAL);
   for (const [k, id] of struct) world.structure.set(k, id);
@@ -555,6 +557,11 @@ function renderGoal() {
     const made = !ok && has(p.id) > 0;
     return `<li class="${ok ? 'done' : ''}">${ok ? '✔' : made ? '◆' : '○'} ${p.name}${made ? ' (ready to fit)' : ''}</li>`;
   }).join('');
+  if (visiting) {
+    $('goal').innerHTML = `<h3></h3><ul><li>On ${planetById(look.planet.id).name}</li><li>Just looking: nothing can be dug or built here</li></ul><div class="tip">Walk around for ideas. Press Go home at the top when you are done.</div>`;
+    $('goal').querySelector('h3').textContent = `${visiting.name} base`;
+    return;
+  }
   if (station) {
     $('goal').innerHTML = `<h3>Your space station</h3><ul><li>High above ${planetById(station.over).name}</li><li>No monsters, low gravity</li></ul><div class="tip">Build out from the deck as far as you like. Open your ship for a free fuel cell every day, the Ship builder, or to fly back down.</div>`;
     return;
@@ -765,7 +772,7 @@ const G = {
   swingArm: () => { swingT = 0.3; },
   godMode: params.has('god'), easy: params.has('easy'),
   banner, showFall, waveReward,
-  calm: () => profile.free || inCamp || creative() || !!station,
+  calm: () => profile.free || inCamp || creative() || !!station || !!visiting,
   diff, running: () => keys.has('ShiftLeft') || keys.has('ShiftRight') || (TOUCH && tch.move && Math.hypot(tch.jx, tch.jy) > 0.92),
   hardcore, creative, gameOver: (why) => gameOver(why), note: (thing) => note(look.planet.id, thing), homeLv: () => homeLv, maxHp: () => MAX_HP,
   heal: (n) => adv.heal(n), icon: (k) => icon(k),
@@ -774,7 +781,7 @@ const G = {
   coins: () => profile.coins, fxOn: (k) => !!(state.fx && state.fx[k] > 0),
   hearts: (x, y, z) => bits.burst(x - 0.5, y - 0.5, z - 0.5, [new THREE.Color(0xff6a9a), new THREE.Color(0xffb0cc)]),
   touch: TOUCH, splash: (x, y, z) => bits.burst(x - 0.5, y - 0.3, z - 0.5, [new THREE.Color(0x9ad8f0), new THREE.Color(0xffffff)]),
-  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (G.social) G.social.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
   addPanel: (id) => { extraPanels.push(id); }, robotOwnsBuddy: true,
   onKill: (e) => { for (const f of killHooks) f(e); },
   home: () => ({ at: !!state.flag && atHome(state, player.pos), lv: homeLv, flag: state.flag, inside: (x, z) => !!state.flag && Math.abs(x - state.flag.x - 0.5) <= HOME_R + 0.5 && Math.abs(z - state.flag.z - 0.5) <= HOME_R + 0.5 }),
@@ -802,8 +809,8 @@ G.renderBook = () => renderBook();
 const mounts = createMounts(G, adv), merchant = createMerchant(G, adv), raiders = createRaiders(G, adv), rival = createRival(G, adv), hatchery = createHatchery(G, adv);
 G.onDragon = (w) => hatchery.onDragon(w); G.mounts = mounts;
 killHooks.push((e) => raiders.onKill(e));
-frameHooks.push((dt) => { if (inCamp || team || station) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
-frameHooks.push((dt) => { if (!inCamp && !station) hatchery.update(dt); });
+frameHooks.push((dt) => { if (inCamp || team || station || visiting) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
+frameHooks.push((dt) => { if (!inCamp && !station && !visiting) hatchery.update(dt); });
 useHooks.push(() => mounts.use(), () => merchant.use());
 hintHooks.push(() => merchant.hint(), () => mounts.hint());
 statusHooks.push(() => rival.status(), () => merchant.status());
@@ -812,7 +819,7 @@ const ruins = createRuins(G, adv), events = createEvents(G, adv), season = creat
 G.points = (n) => season.add(n); G.season = season;
 G.airMul = () => events.airMul();
 const blockUseHooks = [(hit) => ruins.useBlock(hit)];
-frameHooks.push((dt) => { if (inCamp || team || station) return; ruins.update(dt); events.update(dt); });
+frameHooks.push((dt) => { if (inCamp || team || station || visiting) return; ruins.update(dt); events.update(dt); });
 statusHooks.push(() => events.status(), () => ruins.status());
 resetHooks.push(() => events.reset());
 // ---- Version 37: ship builder and your own space station
@@ -905,7 +912,83 @@ frameHooks.push(() => {
   planetBelow.position.x = camera.position.x; planetBelow.position.z = camera.position.z; planetBelow.rotation.y += 0.00005;
   if (player.pos.y < SHIP_BASE - 25) { Object.assign(player.pos, { x: -8.5, y: SHIP_BASE + 1, z: 10.5 }); if (player.vel) player.vel.y = 0; toast('You drifted off the station. Your suit pulled you back.'); }
 });
-G.enterStation = enterStation; G.leaveStation = leaveStation; G.station = () => station;
+G.enterStation = enterStation; G.leaveStation = leaveStation; G.station = () => station || visiting;
+// ---- Version 38: playing with others (leaderboards, clans, market, base visits, raids)
+G.adv = adv; G.hasRobot = () => hasRobot();
+G.myStats = () => { let waves = 0, dragons = 0; for (const p of PLANETS) { const w = wavesOn(p.id); waves += w; if (w >= LAST_WAVE) dragons++; } return { waves, dragons, season: (profile.season && profile.season.pts) || 0, coins: profile.coins }; };
+G.worldName = (id) => (isPlanet(id) ? planetById(id).name : 'a world');
+G.calmPlace = () => !!(inCamp || station || visiting || creative() || race.active);
+G.team = () => (team ? { code: team.code, size: Math.max(1, friends.team().length) } : null);
+G.sendTeam = (id, d) => friends.setInfo(id, d);
+G.baseSnapshot = () => {
+  const f = state.flag; if (!f) return null;
+  const R = HOME_R + 4, out = [];
+  for (const [k, m] of world.edits) {
+    const [cx, cz] = k.split(',').map(Number);
+    if (cx * CS + CS < f.x - R || cx * CS > f.x + R || cz * CS + CS < f.z - R || cz * CS > f.z + R) continue;
+    for (const [i, id] of m) {
+      const x = cx * CS + (i % CS), z = cz * CS + (Math.floor(i / CS) % CS), y = Math.floor(i / (CS * CS));
+      if (Math.abs(x - f.x) <= R && Math.abs(z - f.z) <= R && out.length < 24000) out.push(x, y, z, id);
+    }
+  }
+  return { world: look.planet.id, fx: f.x, fz: f.z, blocks: out, count: out.length / 4 };
+};
+G.sampleBase = () => ({ world: 'mars', fx: -40, fz: 34, sample: true, name: 'Dash' });
+function dashCamp(fx, fz) {
+  let y0 = 0; for (let x = fx - 6; x <= fx + 6; x++) for (let z = fz - 6; z <= fz + 6; z++) y0 = Math.max(y0, world.surfaceY(x, z));
+  const put = (x, y, z, id) => world.set(x, y, z, id, false);
+  for (let x = fx - 6; x <= fx + 6; x++) for (let z = fz - 6; z <= fz + 11; z++) {
+    for (let y = world.surfaceY(x, z) + 1; y <= y0; y++) put(x, y, z, B.ROCK);
+    put(x, y0, z, Math.abs(x - fx) <= 4 && Math.abs(z - fz) <= 4 ? B.METAL : B.ROCK);
+    for (let y = y0 + 1; y <= y0 + 7; y++) put(x, y, z, B.AIR);
+  }
+  for (let x = fx - 4; x <= fx + 4; x++) for (let z = fz - 4; z <= fz + 4; z++) {
+    const edge = Math.abs(x - fx) === 4 || Math.abs(z - fz) === 4;
+    for (let y = y0 + 1; y <= y0 + 4; y++) if (edge) put(x, y, z, y === y0 + 2 && (x === fx || z === fz) ? B.WINDOW : (Math.abs(x - fx) === 4 && Math.abs(z - fz) === 4 ? B.CASTLE : B.BRICK));
+    put(x, y0 + 5, z, edge ? B.SHIPDARK : B.METAL);
+  }
+  put(fx, y0 + 1, fz + 4, B.DOOR); put(fx, y0 + 2, fz + 4, B.AIR);
+  put(fx - 3, y0 + 1, fz - 3, B.BED); put(fx + 3, y0 + 1, fz - 3, B.BOX); put(fx + 3, y0 + 1, fz + 3, B.FORGE); put(fx - 3, y0 + 1, fz + 3, B.TROPHY);
+  put(fx, y0 + 4, fz, B.LAMP); put(fx + 6, y0 + 1, fz + 6, B.FLAG);
+  for (const [x, z] of [[fx - 6, fz + 5], [fx - 5, fz + 6], [fx + 5, fz - 6]]) put(x, y0 + 1, z, B.GARDEN_RIPE);
+  return y0;
+}
+function visitBase(b) {
+  if (station || inCamp || team || visiting || race.active) { toast('Go back to your own world first.'); return; }
+  if (!isPlanet(b.world)) return;
+  const back = look.planet.id;
+  writeSave(); closePanels(false);
+  applyLook(b.world);
+  try { localStorage.setItem(LAST_KEY, back); } catch (e) { }
+  visiting = { back, name: b.sample ? "Dash's" : b.name === 'You' ? 'Your' : `${b.name || 'A pilot'}'s` };
+  SAVE_KEY = 'stranded-visit';
+  setupWorld(null, true);
+  let y0;
+  if (b.sample) y0 = dashCamp(b.fx, b.fz);
+  else { const a = b.blocks || []; for (let i = 0; i + 3 < a.length; i += 4) world.set(a[i], a[i + 1], a[i + 2], a[i + 3], false); }
+  const sx = b.fx - 2, sz = b.fz + 9;
+  Object.assign(player.pos, { x: sx + 0.5, y: (y0 || world.surfaceY(sx, sz)) + 1.2, z: sz + 0.5 });
+  if (!y0) player.pos.y = world.surfaceY(sx, sz) + 1;
+  player.yaw = Math.atan2(-(b.fx - player.pos.x), -(b.fz - player.pos.z)); player.pitch = -0.15;
+  $('visitBar').classList.remove('hide'); $('visitName').textContent = `Visiting ${visiting.name} base`;
+  updateChunks(200); renderHotbar(); renderGoal(); resume();
+  banner(`${visiting.name} base`, 'Just looking: nothing can be dug or built here. Press Go home at the top when you are done.');
+}
+function endVisit() { visiting = null; $('visitBar').classList.add('hide'); }
+function leaveVisit() {
+  if (!visiting) return;
+  const back = visiting.back;
+  endVisit();
+  applyLook(back); setupWorld(loadSave());
+  updateChunks(200); renderHotbar(); renderGoal(); resume();
+}
+$('visitHome').onclick = () => leaveVisit();
+G.visitBase = visitBase;
+const social = createSocial(G); G.social = social;
+killHooks.push((e) => social.onKill(e));
+frameHooks.push((dt) => social.update(dt));
+resetHooks.push(() => social.reset());
+extraTabs.push({ id: '_social', label: () => 'Friends', render: (sum, L) => social.render(sum, L), show: () => state.won || inCamp || team });
 extraTabs.push({ id: '_yard', label: () => 'Ship builder', render: (sum, L) => shipyard.render(sum, L), show: () => state.won });
 extraTabs.push({ id: '_season', label: () => { const n = seasonReady(); return `Season${n ? ` (${n}!)` : ''}`; }, render: (sum, L) => season.render(sum, L) });
 extraTabs.push({ id: '_dragons', label: () => 'Dragons', render: (sum, L) => hatchery.render(sum, L) });
@@ -1153,6 +1236,7 @@ function travel(dest) {
   openPanel('travel');
   setTimeout(() => {
     if (station) { scene.remove(planetBelow); }
+    if (visiting) endVisit();
     applyLook(dest);
     const save = loadSave();
     setupWorld(save, !save);
@@ -1893,7 +1977,7 @@ function updateDig(dt) {
   if (!mouse.left || !hit || panelOpen() || launchT >= 0) { dig.on = false; dig.p = 0; crackBox.visible = false; dig.denied = false; return; }
   const b = BLOCKS[hit.id];
   if (!dig.on || dig.x !== hit.x || dig.y !== hit.y || dig.z !== hit.z) Object.assign(dig, { x: hit.x, y: hit.y, z: hit.z, p: 0, hitT: 0, on: true, denied: false });
-  if (!b.breakable) { crackBox.visible = false; return; }
+  if (!b.breakable || visiting) { crackBox.visible = false; if (visiting && !dig.denied) { dig.denied = true; toast('You are visiting. Nothing can be dug here.'); } return; }
   const tier = creative() ? 9 : toolTier();
   if (tier < b.tier) {
     if (!dig.denied) { dig.denied = true; sfx.deny(); toast(`You need ${toolForTier(b.tier)} to dig ${b.name.toLowerCase()}`); }
@@ -1960,6 +2044,7 @@ function openSupply() {
   if (!inCamp && treasures) setTimeout(() => treasures.box(), 2800);
 }
 function useAction() {
+  if (visiting) { toast('You are visiting. Nothing can be built or used here.'); return; }
   if (launchT >= 0) return;
   if (mach.riding()) { mach.getOff(); return; }
   if (!inCamp && !team) for (const f of useHooks) if (f()) return;
@@ -2204,7 +2289,7 @@ function frame(filmDt, noDraw) {
 
   // light, sky, day and night, waves, finds
   adv.update(dt);
-  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp && !station) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !station) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
+  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp && !station && !visiting) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !station && !visiting) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
   sky.position.copy(camera.position);
   lavaSea.update(dt, camera.position);
   updateLooks(dt);
@@ -2235,7 +2320,7 @@ function frame(filmDt, noDraw) {
       $('compass').querySelector('.arrow').style.transform = `rotate(${-rel}rad)`;
       $('shipDist').textContent = `${Math.round(dist)} m`;
     }
-    const below = station ? 0 : groundAbove();
+    const below = station || visiting ? 0 : groundAbove();
     $('depth').classList.toggle('hide', below < 2);
     $('depth').textContent = `${below} blocks down`;
     $('upBtn').classList.toggle('hide', below < 3 || panelOpen() || player.fly);
@@ -2257,7 +2342,7 @@ function frame(filmDt, noDraw) {
 // ---------------- status: health, air, coins, wave, lost bag ----------------
 let statusT = 0;
 function renderStatus() {
-  { const line = playing && !inCamp && !team && !station ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '';
+  { const line = [playing && !inCamp && !team && !station && !visiting ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '', playing && !visiting && G.social ? G.social.status() : ''].filter(Boolean).join(' · ');
     $('newsLine').textContent = line; $('newsLine').classList.toggle('hide', !line); }
   { const bb = $('bossBar'), e = playing && adv.enemies.find(x => (x.boss || x.mini) && x.hp > 0);
     bb.classList.toggle('hide', !e);
@@ -2438,7 +2523,7 @@ async function enterTeamMode(code, worldId, isNew = false) {
   SAVE_KEY = saveKey(`team-${code}`);
   setupWorld(loadSave());
   closePanels(false);
-  const res = await friends.enterCamp({ room: `team-${code}`, coll: `team/${code}/chunks`, info: `team/${code}/info`, onInfo: (id, d) => { if (!team || team !== me) return; if (id === 'ship') applyTeamShip(d); else if (id === 'world' && d.w && d.w !== team.world) { if (team.ready) moveTeam(d.w); else team.moveTo = d.w; } }, max: 3, where: worldId });
+  const res = await friends.enterCamp({ room: `team-${code}`, coll: `team/${code}/chunks`, info: `team/${code}/info`, onInfo: (id, d) => { if (!team || team !== me) return; if (id === 'ship') applyTeamShip(d); else if (id === 'raid') G.social.onTeamRaid(d); else if (id === 'world' && d.w && d.w !== team.world) { if (team.ready) moveTeam(d.w); else team.moveTo = d.w; } }, max: 3, where: worldId });
   if (team !== me) return;
   me.ready = true;
   if (me.moveTo && res !== 'full') { moveTeam(me.moveTo); return; }
@@ -2655,7 +2740,7 @@ function finalLine() {
 }
 function renderMission() {
   const el = $('mission');
-  if (!playing || inCamp || station || race.active || !state) { el.classList.add('hide'); return; }
+  if (!playing || inCamp || station || visiting || race.active || !state) { el.classList.add('hide'); return; }
   let txt, head;
   if (findT > 0) { head = 'Going home'; txt = 'Follow the green arrows to your ship.'; }
   else if (!state.won) {
@@ -3057,7 +3142,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 // hooks for automated testing and screenshots
 window.__game = {
   mounts, merchant, raiders, rival, hatchery, ruins, events, season,
-  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize,
+  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize, social, visitBase, leaveVisit, get visiting() { return visiting; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
   start: () => { playing = true; $('hud').classList.remove('hide'); $('touch').classList.add('on'); for (const p of panels) $(p).classList.add('hide'); renderHotbar(); renderGoal(); },
@@ -3083,7 +3168,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V37');
+  tmVisit('V38');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

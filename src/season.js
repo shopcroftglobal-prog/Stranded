@@ -6,7 +6,7 @@ import { profile, saveProfile } from './profile.js';
 
 export const SEASON_NAMES = ['Ice season', 'Comet season', 'Bloom season', 'Rain season', 'Sun season', 'Star season', 'Fire season', 'Storm season', 'Harvest season', 'Glow season', 'Shadow season', 'Snow season'];
 export const TIERS = 30, PER_TIER = 100;
-const POINTS = {
+export const POINTS = {
   mine: 0.25, place: 0.1, make: 1, wave: 15, find: 8, boss: 40, dragon: 120, imp: 4, impcamp: 25, race: 12, racewin: 25,
   sell: 0.5, rig: 8, cook: 4, harvest: 2, fish: 4, event: 25, raider: 10, rival: 30, hatch: 60, ruin: 50, tame: 20, ride: 2,
   trade: 3, robot: 1, build: 5, scan: 1, potion: 3, breed: 8, village: 5, treasure: 20, legend: 60, castle: 15,

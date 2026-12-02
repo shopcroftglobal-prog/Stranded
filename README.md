@@ -3,6 +3,16 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 38: playing with others
+
+Everything is on the book's new **Friends** page. In the online game (the Claude link) it uses the game's own shared store, the same one the Friends' camp uses. Offline (or in the public test build) it still works: computer pilots, travelling traders and your own clan stand in for other players. No new server is used.
+
+- **Leaderboards**: top pilots for Waves cleared, Dragons beaten, Season points and Coins, with clan tags.
+- **Clans**: start one for 200 coins, or join one with its 5-letter code (up to 20 pilots). Everything you do earns clan points for the week. Reach the weekly goal together and everyone opens a **clan chest** (300 coins, a Lucky crate and a Gem). Offline, your clan is you and Buddy.
+- **Player market**: put up to 6 things from your bag up for sale at your own price (it shows a fair price), buy what others sell, and collect your coins when something sells. Offline, travelling traders (Old Fen, Rusty Jo and Captain Lark) sell new things every hour and buy yours if the price is fair.
+- **Base visits**: share your base (everything near your Home flag) and visit other pilots' bases to look around and leave a like. Visiting is look only: nothing can be dug or built. **Dash's camp** is always there to visit, even offline.
+- **Raids**: in a team world (Team play on the title screen) anyone can start a **team raid**: creatures attack your shared base for everyone at once, and beating them gives coins, a Lucky crate and a Gem. On your own you can fight a smaller practice raid.
+
 ## New in Version 37: ship builder and your own space station
 
 - **Ship builder** (book, Ship builder page, or the button in your ship): once your ship is fixed, design your own on a grid with two decks. Parts: Hull, Engine, Cockpit window, Cargo hold, Fuel tank, Wing and Light, each with its own cost and weight. Engines push and everything has weight, so the speed stars show how well it flies. Fast ships use 1 or 2 fewer fuel cells per trip, each Fuel tank holds 1 more fuel cell (up to 3), and each Cargo hold stores 4 kinds of things. A ship needs a window, an engine, and every part touching another. You only pay for parts you did not pay for before. A 3D picture spins as you build, and once you build it, your design is the ship standing by your landing spot and the one that takes off.
