@@ -908,6 +908,7 @@ export function createAdventure(G) {
     t += dt;
     attackCD = Math.max(0, attackCD - dt);
     flashT = Math.max(0, flashT - dt);
+    if (G.station && G.station()) return;      // up in your space station: no sky changes, no creatures, no air loss
     updateSky(dt);
     if (!G.active()) return;
     updateAir(dt);

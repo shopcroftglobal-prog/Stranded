@@ -364,6 +364,23 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
 #bossBar .bbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ff6a4a, #c4302a); transition: width .15s; }
 .seasonBar { position: relative; height: 22px; background: #1a0905; border: 1px solid #6e2d18; margin: 4px 0 8px; }
 .seasonBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ffd060, #c48a1a); } .seasonBar span { position: relative; display: block; text-align: center; font-size: 13px; line-height: 22px; }
+.yard .ytools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.ptool { display: flex; align-items: center; gap: 4px; padding: 4px 7px; font-size: 13px; background: #2a2220; }
+.ptool img { width: 20px; height: 20px; image-rendering: pixelated; }
+.ptool.on { background: #8a4a1c; outline: 2px solid #ffb060; }
+.yard .ymain { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.yard .ydecks { display: flex; gap: 4px; margin-bottom: 4px; }
+.yard .ydecks button { padding: 3px 8px; font-size: 13px; background: #2a2220; }
+.yard .ydecks button.on { background: #8a4a1c; }
+.ygrid { display: grid; gap: 2px; width: min(270px, 80vw); background: #120e0d; padding: 3px; border-radius: 4px; }
+.ycell { aspect-ratio: 1; padding: 0; min-width: 0; background: #2b2523; border: 1px solid #3a302c; border-radius: 2px; }
+.ycell.below { background: #3d3431; opacity: 0.7; }
+.ycell img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.ystats { flex: 1; min-width: 220px; }
+#yPrev { width: 260px; max-width: 100%; height: 170px; background: radial-gradient(#2a2440, #0a0814); border-radius: 6px; display: block; }
+.ystats p { margin: 6px 0; font-size: 14px; }
+.stationRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; grid-column: 1 / -1; }
+.stationRow p { margin: 0; }
 .seasonGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
 .stier { display: grid; gap: 1px; justify-items: center; padding: 4px 2px; font-size: 11px; opacity: 0.55; } .stier b { font-size: 14px; } .stier img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: middle; }
 .stier em { font-style: normal; color: #7dff9a; min-height: 13px; } .stier.open { opacity: 1; border-color: #ffd060; } .stier.got { opacity: 0.6; border-color: #7dff9a; } .stier.big { background: #3a1e0c; }

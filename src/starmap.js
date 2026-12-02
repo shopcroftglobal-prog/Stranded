@@ -17,7 +17,14 @@ export const ENGINE_NAMES = ['', 'Repaired engine', 'Strong engine', 'Star engin
 export const TANK_SIZE = [0, 3, 6];
 
 // fuel cells for a trip
+// your own ship design (ship builder) saves fuel if it is fast, and big tanks carry more
+const design = () => (profile.shipDesign && profile.shipDesign.built ? profile.shipDesign.built : null);
+export const tankSize = () => TANK_SIZE[profile.ship.tank] + (design() ? design().tankBonus || 0 : 0);
 export function fuelFor(from, to) {
+  const f = fuelBase(from, to);
+  return f && design() ? Math.max(1, f - (design().fuelSave || 0)) : f;
+}
+function fuelBase(from, to) {
   if (from === to) return 0;
   const a = starOf(from), b = starOf(to);
   if (a === 'andromeda' || b === 'andromeda') return a === b ? 2 : 6;
@@ -39,7 +46,7 @@ export function canFly(from, to, has) {
   const eng = profile.ship.engine;
   if (eng < ENGINE_NEED[to]) return { ok: false, why: `Needs the ${ENGINE_NAMES[ENGINE_NEED[to]]}.` };
   const f = fuelFor(from, to);
-  if (f > TANK_SIZE[profile.ship.tank]) return { ok: false, why: `Needs ${f} fuel cells, but your tank holds ${TANK_SIZE[profile.ship.tank]}. Get the Bigger fuel tank.` };
+  if (f > tankSize()) return { ok: false, why: `Needs ${f} fuel cells, but your tank holds ${tankSize()}. Get the Bigger fuel tank, or add fuel tanks in the ship builder.` };
   if (has('fuelcell') < f) return { ok: false, why: `Needs ${f} fuel cells. You have ${has('fuelcell')}.` };
   return { ok: true, why: `${f} fuel cell${f > 1 ? 's' : ''}` };
 }

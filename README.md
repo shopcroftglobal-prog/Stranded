@@ -3,6 +3,12 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 37: ship builder and your own space station
+
+- **Ship builder** (book, Ship builder page, or the button in your ship): once your ship is fixed, design your own on a grid with two decks. Parts: Hull, Engine, Cockpit window, Cargo hold, Fuel tank, Wing and Light, each with its own cost and weight. Engines push and everything has weight, so the speed stars show how well it flies. Fast ships use 1 or 2 fewer fuel cells per trip, each Fuel tank holds 1 more fuel cell (up to 3), and each Cargo hold stores 4 kinds of things. A ship needs a window, an engine, and every part touching another. You only pay for parts you did not pay for before. A 3D picture spins as you build, and once you build it, your design is the ship standing by your landing spot and the one that takes off.
+- **Cargo hold**: things you put in your ship's cargo hold travel with you to every world. Walk up to your ship to put things in or take them out.
+- **Space station**: make a **Station kit** in your bag (12 Metal sheets, 4 Purple crystal, 2 Gems, 2 Fuel cells). Then open your ship and pick **Fly up to your station**: a big metal deck high above the world, with the planet far below. No monsters and no waves, low gravity, a **free fuel cell every day**, and room to build out as far as you like (fall off and your suit pulls you back). Your ship docks there, so you can fly from the station to any world on the star map, or fly back down.
+
 ## New in Version 36: sky events, old ruins and the season road
 
 - **Sky events** every few minutes: **Gold meteor rain** (glowing rocks fall and leave Gold, Purple crystal or a Gem; don't stand under them), **Solar storm** (for a minute every block you dig counts double, but air runs out twice as fast outside), **Cargo pod** (a pod crashes nearby; reach the blue light within 90 seconds for its loot) and **Find swarm** (lots of friendly finds at once). The top right shows how long is left.

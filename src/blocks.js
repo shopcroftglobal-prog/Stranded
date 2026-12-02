@@ -468,3 +468,11 @@ def(B.MARK_STAR, { name: 'Old carving (star)', tiles: { top: 'oldBrickTop', side
 def(B.OLDCHEST, { name: 'Old chest', tiles: { top: 'chestTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false, use: 'oldchest' });
 def(B.OLDCHEST_OPEN, { name: 'Old chest (empty)', tiles: { top: 'chestOpenTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false });
 Object.assign(ITEMS, { oldkey: { name: 'Old key', rare: true } });
+
+// ---------------------------------------------------------------- Version 37: ship builder and your own space station
+Object.assign(ITEMS, {
+  stationkit: { name: 'Station kit', note: 'Your own space station high above the world. Open your ship (walk up to it) and fly up to it.' },
+});
+RECIPES.push(
+  { out: 'stationkit', n: 1, need: { sheet: 12, crystal: 4, gem: 2, fuelcell: 2 }, note: 'Builds your own space station in orbit. Fly up to it from your ship: no monsters, low gravity, a free fuel cell every day and room to build.', once: true },
+);

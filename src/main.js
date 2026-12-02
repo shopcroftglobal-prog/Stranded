@@ -24,6 +24,7 @@ import { createEvents } from './events.js';
 import { createSeason, seasonReady } from './season.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
+import { createShipyard, designBlocks } from './shipyard.js';
 import { hash3 } from './noise.js';
 import { TREASURES, TREASURE_BY_ID, ALL_COUNT, treasureIcon, createTreasures } from './treasures.js';
 import { FAMILY_ITEMS, BUILD_COST, BUILD_RECIPES, recipeFor } from './blocks.js';
@@ -54,7 +55,7 @@ import { createSigns } from './signs.js';
 import { createLandMap } from './landmap.js';
 import { createSling } from './sling.js';
 import { BREW_RECIPES, FX_NAMES } from './blocks.js';
-import { STARS, starOf, fuelFor, canFly, UPGRADES, ENGINE_NAMES, TANK_SIZE, ENGINE_NEED } from './starmap.js';
+import { STARS, starOf, fuelFor, canFly, UPGRADES, ENGINE_NAMES, TANK_SIZE, ENGINE_NEED, tankSize } from './starmap.js';
 import { ENEMIES, BIG } from './enemies.js';
 import { placeRig, removeRig, rigAt, accrue, accrueAll, markSeen, rigSlots, rigCount, rigList, FREE_RIGS, RIG_SLOT_COINS, RIG_MINUTES, RIG_CAP, RIG_TREASURE, FIRST_LUCKY, nextFindIn, adsLeft, adBoost, boostLeft, AD_HOURS } from './rigs.js';
 loadProfile();
@@ -192,6 +193,7 @@ const freshState = () => ({
 });
 let state = freshState();
 let team = null;   // { code, world } when playing a world together
+let station = null;    // { over: world id } while you are up in your space station
 let inCamp = false, friends = null, chat = null, quests = null, pets = null, hooks = null, treasures = null;
 let world, player;
 let playing = false, paused = false;
@@ -210,6 +212,7 @@ function writeSave() {
 
 // Repaint blocks, sky and light for a world
 function applyLook(id) {
+  station = null;
   look = worldParams(id);
   SAVE_KEY = saveKey(id);
   try { localStorage.setItem(LAST_KEY, id); } catch (e) { }
@@ -243,7 +246,8 @@ function applyLook(id) {
 function setupWorld(save, arriving = false) {
   if (world) for (const c of world.chunks.values()) if (c.mesh) { scene.remove(c.mesh); c.mesh.geometry.dispose(); }
   world = new World(look, inCamp ? 777 : undefined);
-  if (!inCamp) world.decorate = (w, cx, cz, put) => { decorateVillages(w, cx, cz, put); decorateRuins(w, cx, cz, put); };
+  if (station) world.decorate = decorateStation;
+  else if (!inCamp) world.decorate = (w, cx, cz, put) => { decorateVillages(w, cx, cz, put); decorateRuins(w, cx, cz, put); };
   if (typeof vill !== 'undefined') { vill.clear(); herd.clear(); signs.clear(); sling.clear(); }
   if (typeof robot !== 'undefined') { robot.reset(); for (const f of resetHooks) f(); }
   if (inCamp || team) { const set0 = world.set.bind(world); world.set = (x, y, z, id, rec = true) => { set0(x, y, z, id, rec); if (rec && friends) friends.blockChanged(x, y, z, id); }; }
@@ -258,8 +262,8 @@ function setupWorld(save, arriving = false) {
   if (inCamp && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; campKit(); }
   if (profile.testAll && !state.won && !inCamp) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
   if (arriving && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
-  profile.visited[look.planet.id] = true; saveProfile();
-  const struct = shipBlocks(state.fixed);
+  if (!station) { profile.visited[look.planet.id] = true; saveProfile(); }
+  const struct = shipNow(state.fixed);
   if (!state.arrived) for (const [x, z] of DEBRIS) struct.set(`${x},${world.column(x, z).h + 1},${z}`, B.METAL);
   for (const [k, id] of struct) world.structure.set(k, id);
   if (save && save.edits) world.loadEdits(save.edits);
@@ -551,6 +555,10 @@ function renderGoal() {
     const made = !ok && has(p.id) > 0;
     return `<li class="${ok ? 'done' : ''}">${ok ? '✔' : made ? '◆' : '○'} ${p.name}${made ? ' (ready to fit)' : ''}</li>`;
   }).join('');
+  if (station) {
+    $('goal').innerHTML = `<h3>Your space station</h3><ul><li>High above ${planetById(station.over).name}</li><li>No monsters, low gravity</li></ul><div class="tip">Build out from the deck as far as you like. Open your ship for a free fuel cell every day, the Ship builder, or to fly back down.</div>`;
+    return;
+  }
   if (state.won) {
     const id = look.planet.id, done = wavesOn(id), st = stageOf(Math.min(LAST_WAVE, done + 1));
     $('goal').innerHTML = `<h3>${look.planet.name}: wave ${done} of ${LAST_WAVE}</h3><ul><li>Stage: ${st.name} (waves ${st.from} to ${st.to})</li><li>Weapon: ${adv.weapon().name}</li></ul><div class="tip">${says(nextTip())}</div>`;
@@ -567,6 +575,7 @@ function make(r) {
   for (const [k, n] of Object.entries(r.need)) take(k, n);
   if (r.out === 'scanner') profile.scanner = Math.max(1, profile.scanner);
   else if (r.out === 'rover') { profile.rover = true; saveProfile(); document.body.classList.add('hasrover'); }
+  else if (r.out === 'stationkit') { profile.station = { made: Date.now(), over: look.planet.id }; saveProfile(); G.track('build', 20); setTimeout(() => banner('Your space station is ready!', 'Walk up to your ship and pick "Fly up to your station". No monsters up there, low gravity, a free fuel cell every day and lots of room to build.'), 300); }
   else give(r.out, r.n, true);
   toast(`Made ${r.n > 1 ? r.n + ' × ' : ''}${ITEMS[r.out].name}${r.out === 'scanner' ? says('. Press Q to scan.') : r.out === 'rover' ? says('. Press V to drive it.') : ''}`);
   sfx.craft(); renderBag(); renderGoal(); writeSave();
@@ -613,6 +622,7 @@ function renderBag() {
     if (r.after === 'won' && !state.won) continue;
     if (r.out === 'scanner' && profile.scanner) continue;
     if (r.out === 'rover' && profile.rover) continue;
+    if (r.out === 'stationkit' && (profile.station || !state.won)) continue;
     if (r.once && ITEMS[r.out].hold && has(r.out)) continue;
     if (!state.won && ['forge', 'box', 'bed', 'airmaker'].includes(r.out) && !canMake(r)) continue;
     const row = document.createElement('div');
@@ -658,6 +668,17 @@ function renderBrew() {
   }
 }
 // ---------------- ship ----------------
+// the ship standing by the landing spot: your own design once it is built and the old ship is fixed
+function shipNow(fixed) {
+  const base = shipBlocks(fixed), d = G.shipyard ? G.shipyard.D() : null;
+  if (station) for (const [k, id] of base) if (id === B.BEACON) base.set(k, B.AIR);    // no waves up in the station
+  if (!d || !d.built || !PARTS.every(p => fixed[p.id])) return base;
+  const m = new Map();
+  for (const [k, id] of base) m.set(k, id === B.BEACON && !station ? id : B.AIR);
+  if (d.old) for (const k of designBlocks(d.old, 0, SHIP_BASE, 0).keys()) m.set(k, B.AIR);
+  for (const [k, id] of designBlocks(d.built.cells, 0, SHIP_BASE, 0)) m.set(k, fixed.launch || id !== B.ENGINE_ON ? id : B.ENGINE);
+  return m;
+}
 function nearShip() { return camera.position.distanceTo(SHIP_CENTER) < 9; }
 function renderShip() {
   const box = $('parts'); box.innerHTML = '';
@@ -676,12 +697,24 @@ function renderShip() {
   $('launchBtn').classList.toggle('hide', !allFixed);
   $('launchBtn').textContent = state.won ? 'Open the star map' : 'Take off';
   $('shipSub').textContent = state.won ? 'Your ship is ready to fly. Pick a world on the star map.' : 'Make each part in your bag (E), then fit it here.';
+  if (state.won) {
+    const row = document.createElement('div'); row.className = 'stationRow';
+    const btn = (t, fn, dis) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!dis; b.onclick = fn; row.appendChild(b); };
+    if (station) {
+      btn(`Fly back down to ${planetById(station.over).name}`, () => leaveStation());
+      const today = new Date().toDateString(), got = profile.station.fuelDay === today;
+      btn(got ? 'Free fuel cell: come back tomorrow' : 'Take today\'s free fuel cell', () => { profile.station.fuelDay = today; give('fuelcell', 1, true); saveProfile(); sfx.coin(); toast('+1 Fuel cell from your station.'); renderShip(); writeSave(); }, got);
+    } else if (profile.station) btn('Fly up to your station', () => enterStation(), team || inCamp);
+    else row.innerHTML = '<p class="sub">Make a Station kit in your bag (E) to get your own space station high above the world.</p>';
+    btn('Ship builder', () => { closePanels(false); bookWorld = '_yard'; openPanel('bookPanel'); });
+    box.appendChild(row);
+  }
 }
 function install(id) {
   if (!has(id)) return;
   take(id, 1);
   state.fixed[id] = true;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   sfx.install();
   toast(`${ITEMS[id].name} fitted!`);
   if (team) friends.setInfo('ship', { [id]: true });
@@ -691,8 +724,9 @@ function install(id) {
 function launch() {
   closePanels(false);
   state.fixed.launch = true;
-  const blocks = shipBlocks(state.fixed);
-  for (const [k, id] of blocks) if (id === B.BEACON) blocks.delete(k);
+  const blocks = shipNow(state.fixed);
+  for (const [k, id] of blocks) if (id === B.BEACON || id === B.AIR) blocks.delete(k);
+  const gone = new Map(); for (const k of blocks.keys()) gone.set(k, B.AIR);
   let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
   for (const k of blocks.keys()) { const v = k.split(',').map(Number); for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], v[a]); mx[a] = Math.max(mx[a], v[a]); } }
   const get = (x, y, z) => blocks.get(`${x + mn[0]},${y + mn[1]},${z + mn[2]}`) || 0;
@@ -702,7 +736,6 @@ function launch() {
   shipMesh.castShadow = true;
   shipMesh.userData.base = mn[1];
   scene.add(shipMesh);
-  const gone = new Map(); for (const k of blocks.keys()) gone.set(k, B.AIR);
   world.setStructure(gone);
   launchT = 0;
   sfx.launch();
@@ -713,7 +746,7 @@ function landAgain() {
   launchT = -1; travelTo = null;
   if (shipMesh) { scene.remove(shipMesh); shipMesh.geometry.dispose(); shipMesh = null; }
   state.fixed.launch = false;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   renderGoal(); writeSave();
   resume();
 }
@@ -732,7 +765,7 @@ const G = {
   swingArm: () => { swingT = 0.3; },
   godMode: params.has('god'), easy: params.has('easy'),
   banner, showFall, waveReward,
-  calm: () => profile.free || inCamp || creative(),
+  calm: () => profile.free || inCamp || creative() || !!station,
   diff, running: () => keys.has('ShiftLeft') || keys.has('ShiftRight') || (TOUCH && tch.move && Math.hypot(tch.jx, tch.jy) > 0.92),
   hardcore, creative, gameOver: (why) => gameOver(why), note: (thing) => note(look.planet.id, thing), homeLv: () => homeLv, maxHp: () => MAX_HP,
   heal: (n) => adv.heal(n), icon: (k) => icon(k),
@@ -769,8 +802,8 @@ G.renderBook = () => renderBook();
 const mounts = createMounts(G, adv), merchant = createMerchant(G, adv), raiders = createRaiders(G, adv), rival = createRival(G, adv), hatchery = createHatchery(G, adv);
 G.onDragon = (w) => hatchery.onDragon(w); G.mounts = mounts;
 killHooks.push((e) => raiders.onKill(e));
-frameHooks.push((dt) => { if (inCamp || team) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
-frameHooks.push((dt) => { if (!inCamp) hatchery.update(dt); });
+frameHooks.push((dt) => { if (inCamp || team || station) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
+frameHooks.push((dt) => { if (!inCamp && !station) hatchery.update(dt); });
 useHooks.push(() => mounts.use(), () => merchant.use());
 hintHooks.push(() => merchant.hint(), () => mounts.hint());
 statusHooks.push(() => rival.status(), () => merchant.status());
@@ -779,9 +812,101 @@ const ruins = createRuins(G, adv), events = createEvents(G, adv), season = creat
 G.points = (n) => season.add(n); G.season = season;
 G.airMul = () => events.airMul();
 const blockUseHooks = [(hit) => ruins.useBlock(hit)];
-frameHooks.push((dt) => { if (inCamp || team) return; ruins.update(dt); events.update(dt); });
+frameHooks.push((dt) => { if (inCamp || team || station) return; ruins.update(dt); events.update(dt); });
 statusHooks.push(() => events.status(), () => ruins.status());
 resetHooks.push(() => events.reset());
+// ---- Version 37: ship builder and your own space station
+G.mat = mat; G.inStation = () => !!station; G.bagItems = () => state.order.filter(k => has(k) > 0);
+G.meshBlocks = (blocks) => {
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const k of blocks.keys()) { const v = k.split(',').map(Number); for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], v[a]); mx[a] = Math.max(mx[a], v[a]); } }
+  const geo = meshVolume((x, y, z) => blocks.get(`${x + mn[0]},${y + mn[1]},${z + mn[2]}`) || 0, mx[0] - mn[0] + 1, mx[1] - mn[1] + 1, mx[2] - mn[2] + 1, false);
+  return { geo, cx: (mx[0] - mn[0] + 1) / 2, cy: (mx[1] - mn[1] + 1) / 2, cz: (mx[2] - mn[2] + 1) / 2 };
+};
+G.refreshShip = () => { if (world && state && launchT < 0) world.setStructure(shipNow(state.fixed)); };
+const shipyard = createShipyard(G); G.shipyard = shipyard;
+// your own space station: a flat deck high above the world, with your ship docked on it
+const ST_Y = SHIP_BASE - 1;
+function decorateStation(w, cx, cz, put) {
+  if (cx < -2 || cx > 2 || cz < -2 || cz > 2) return;
+  for (let x = -12; x <= 16; x++) for (let z = -10; z <= 14; z++) {
+    const edge = x === -12 || x === 16 || z === -10 || z === 14;
+    put(x, ST_Y, z, (x + z) % 6 === 0 && !edge ? B.SHIPDARK : B.METAL);
+    put(x, ST_Y - 1, z, B.SHIPDARK);
+    if (edge) put(x, ST_Y + 1, z, (x + z) % 4 === 0 ? B.LAMP : B.SHIPDARK);
+  }
+  for (const [x, z] of [[-12, -10], [16, -10], [-12, 14], [16, 14]]) for (let y = 1; y <= 4; y++) put(x, ST_Y + y, z, y === 4 ? B.LAMP : B.METAL);
+  for (let y = 1; y <= 3; y++) put(13, ST_Y + y, 11, y === 3 ? B.GLASS_ON : B.TANK);      // the fuel tower
+}
+const PLANET_COLS = { mars: 0xb5532e, moon: 0x9a9a96, europa: 0xd8cdb8, proxima: 0x8a3a2a, trappist1e: 0x3a6a8a, lhs1140b: 0x6a7a8a, glass: 0x8a7ad8, tide: 0x2a6aa8, ring: 0xc8a060 };
+const planetBelow = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 900; i++) { const v = 150 + Math.floor(Math.random() * 105); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(Math.random() * 256, Math.random() * 128, 2 + Math.random() * 10, 1 + Math.random() * 5); }
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.MeshLambertMaterial({ map: tex, fog: false }));
+  m.renderOrder = -5; return m;
+})();
+function takeBag() { const c = { inv: state.inv, order: state.order, hotbar: state.hotbar, sel: state.sel }; state.inv = {}; state.order = []; state.hotbar = Array(9).fill(null); return c; }
+function putBag(carry) {
+  for (const k of carry.order) if (carry.inv[k]) { state.inv[k] = (state.inv[k] || 0) + carry.inv[k]; if (!state.order.includes(k)) state.order.push(k); }
+  carry.hotbar.forEach((k, i) => { if (k && !state.hotbar.includes(k)) { const j = state.hotbar[i] ? state.hotbar.indexOf(null) : i; if (j >= 0) state.hotbar[j] = k; } });
+}
+function enterStation(quick) {
+  if (!profile.station || station || inCamp || team) return;
+  const over = look.planet.id, carry = takeBag();
+  writeSave();
+  closePanels(false);
+  $('travelText').innerHTML = `Flying up to <b>your space station</b><br><span class="sub">high above ${look.planet.name}</span>`;
+  if (!quick) openPanel('travel');
+  const go = () => {
+    applyLook('moon');                     // space looks: black sky, stars, no air
+    try { localStorage.setItem(LAST_KEY, over); } catch (e) { }
+    station = { over };
+    look = { ...look, gravity: 0.3, terrain: { ...look.terrain, void: true, liquid: false, lava: false, sea: 0 } };
+    SAVE_KEY = saveKey('station');
+    if (water) water.setLevel(null); if (lavaSea) lavaSea.setLevel(null);
+    const save = loadSave();
+    setupWorld(save, true);
+    putBag(carry);
+    if (!save) { Object.assign(player.pos, { x: -8.5, y: SHIP_BASE, z: 10.5 }); player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); }
+    const p = planetById(over);
+    planetBelow.material.color.set(PLANET_COLS[over] || 0x888888); planetBelow.position.set(0, -560, 0); scene.add(planetBelow);
+    document.title = `Stranded: your station above ${p.name}`; $('worldName').textContent = `Station above ${p.name}`; $('worldTemp').textContent = 'No monsters';
+    renderHotbar(); renderGoal(); updateChunks(200); writeSave();
+    closePanels(); sfx.install();
+    banner('Your space station', `High above ${p.name}. No monsters and low gravity. Build as far out as you like. Take a free fuel cell every day at your ship.`);
+    G.track('ride');
+  };
+  if (quick) go(); else setTimeout(go, 1800);
+}
+function leaveStation(quick) {
+  if (!station) return;
+  const over = station.over, carry = takeBag();
+  writeSave();
+  closePanels(false);
+  $('travelText').innerHTML = `Flying back down to <b>${planetById(over).name}</b>`;
+  if (!quick) openPanel('travel');
+  const go = () => {
+    scene.remove(planetBelow);
+    applyLook(over);
+    setupWorld(loadSave(), true);
+    putBag(carry);
+    Object.assign(player.pos, { x: -6.5, y: world.surfaceY(-7, 6) + 1, z: 6.5 });
+    player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); player.pitch = -0.1;
+    renderHotbar(); renderGoal(); updateChunks(200); writeSave();
+    closePanels(); sfx.install();
+  };
+  if (quick) go(); else setTimeout(go, 1800);
+}
+frameHooks.push(() => {
+  if (!station) return;
+  scene.background.set(0x02030a); nightCover.material.opacity = 0;
+  planetBelow.position.x = camera.position.x; planetBelow.position.z = camera.position.z; planetBelow.rotation.y += 0.00005;
+  if (player.pos.y < SHIP_BASE - 25) { Object.assign(player.pos, { x: -8.5, y: SHIP_BASE + 1, z: 10.5 }); if (player.vel) player.vel.y = 0; toast('You drifted off the station. Your suit pulled you back.'); }
+});
+G.enterStation = enterStation; G.leaveStation = leaveStation; G.station = () => station;
+extraTabs.push({ id: '_yard', label: () => 'Ship builder', render: (sum, L) => shipyard.render(sum, L), show: () => state.won });
 extraTabs.push({ id: '_season', label: () => { const n = seasonReady(); return `Season${n ? ` (${n}!)` : ''}`; }, render: (sum, L) => season.render(sum, L) });
 extraTabs.push({ id: '_dragons', label: () => 'Dragons', render: (sum, L) => hatchery.render(sum, L) });
 extraTabs.push({ id: '_robot', label: () => hasRobot() ? `Buddy${packCount() ? ` (${packCount()})` : ''}` : 'Buddy', render: renderRobot });
@@ -995,7 +1120,7 @@ function renderMap() {
     b.onclick = () => { if (id === here) { landAgain(); return; } flyTo(id); };
     row.appendChild(b); list.appendChild(row);
   }
-  $('mapShip').textContent = `${ENGINE_NAMES[profile.ship.engine]} · fuel tank holds ${TANK_SIZE[profile.ship.tank]} · you have ${has('fuelcell')} fuel cell${has('fuelcell') === 1 ? '' : 's'} (make them in your bag: 4 ice + 1 purple crystal)`;
+  $('mapShip').textContent = `${ENGINE_NAMES[profile.ship.engine]} · fuel tank holds ${tankSize()} · you have ${has('fuelcell')} fuel cell${has('fuelcell') === 1 ? '' : 's'} (make them in your bag: 4 ice + 1 purple crystal)`;
   const up = $('mapUp'); up.innerHTML = '';
   for (const u of UPGRADES) {
     if (profile.ship[u.id] >= u.level) continue;
@@ -1021,12 +1146,13 @@ function travel(dest) {
   state.inv = {}; state.order = []; state.hotbar = Array(9).fill(null);
   if (shipMesh) { scene.remove(shipMesh); shipMesh.geometry.dispose(); shipMesh = null; }
   state.fixed.launch = false; launchT = -1; travelTo = null;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   writeSave();
   const p = planetById(dest), st = STARS[starOf(dest)];
   $('travelText').innerHTML = `Flying to <b>${p.name}</b><br><span class="sub">${st.galaxy ? 'The Galaxy drive burns antimatter... 2.5 million light years to the Andromeda galaxy' : st.ly ? st.ly + ' light years' : 'across the Solar System'}</span>`;
   openPanel('travel');
   setTimeout(() => {
+    if (station) { scene.remove(planetBelow); }
     applyLook(dest);
     const save = loadSave();
     setupWorld(save, !save);
@@ -2078,7 +2204,7 @@ function frame(filmDt, noDraw) {
 
   // light, sky, day and night, waves, finds
   adv.update(dt);
-  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
+  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp && !station) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !station) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
   sky.position.copy(camera.position);
   lavaSea.update(dt, camera.position);
   updateLooks(dt);
@@ -2109,7 +2235,7 @@ function frame(filmDt, noDraw) {
       $('compass').querySelector('.arrow').style.transform = `rotate(${-rel}rad)`;
       $('shipDist').textContent = `${Math.round(dist)} m`;
     }
-    const below = groundAbove();
+    const below = station ? 0 : groundAbove();
     $('depth').classList.toggle('hide', below < 2);
     $('depth').textContent = `${below} blocks down`;
     $('upBtn').classList.toggle('hide', below < 3 || panelOpen() || player.fly);
@@ -2131,7 +2257,7 @@ function frame(filmDt, noDraw) {
 // ---------------- status: health, air, coins, wave, lost bag ----------------
 let statusT = 0;
 function renderStatus() {
-  { const line = playing && !inCamp && !team ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '';
+  { const line = playing && !inCamp && !team && !station ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '';
     $('newsLine').textContent = line; $('newsLine').classList.toggle('hide', !line); }
   { const bb = $('bossBar'), e = playing && adv.enemies.find(x => (x.boss || x.mini) && x.hp > 0);
     bb.classList.toggle('hide', !e);
@@ -2301,7 +2427,7 @@ function applyTeamShip(d) {
   if (!state || !team) return;
   let changed = false;
   for (const p of PARTS) if (d[p.id] && !state.fixed[p.id]) { state.fixed[p.id] = true; changed = true; toast(`Your team fitted the ${p.name}!`); }
-  if (changed) { world.setStructure(shipBlocks(state.fixed)); sfx.install(); renderGoal(); writeSave(); }
+  if (changed) { world.setStructure(shipNow(state.fixed)); sfx.install(); renderGoal(); writeSave(); }
 }
 async function enterTeamMode(code, worldId, isNew = false) {
   writeSave();
@@ -2529,7 +2655,7 @@ function finalLine() {
 }
 function renderMission() {
   const el = $('mission');
-  if (!playing || inCamp || race.active || !state) { el.classList.add('hide'); return; }
+  if (!playing || inCamp || station || race.active || !state) { el.classList.add('hide'); return; }
   let txt, head;
   if (findT > 0) { head = 'Going home'; txt = 'Follow the green arrows to your ship.'; }
   else if (!state.won) {
@@ -2884,7 +3010,7 @@ function unlockAll() {
   profile.rover = true; profile.scanner = Math.max(1, profile.scanner || 0);
   profile.coins += 5000; document.body.classList.add('hasrover');
   saveProfile();
-  if (state && !state.won) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; world.setStructure(shipBlocks(state.fixed)); }
+  if (state && !state.won) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; world.setStructure(shipNow(state.fixed)); }
   give('fuelcell', 12, true); give('gem', 5, true); give('scale', 3, true);
   // enough of each special mineral to try every final mission forge step
   for (const [k, n] of Object.entries({ iron: 12, yellowstone: 3, glass: 6, sand: 8, salt: 6, ice: 12, blackrock: 8, gold: 4, crystal: 6, gem: 2, antimatter: 2 })) if (ITEMS[k]) give(k, n, true);
@@ -2931,7 +3057,7 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 // hooks for automated testing and screenshots
 window.__game = {
   mounts, merchant, raiders, rival, hatchery, ruins, events, season,
-  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; },
+  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize,
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
   start: () => { playing = true; $('hud').classList.remove('hide'); $('touch').classList.add('on'); for (const p of panels) $(p).classList.add('hide'); renderHotbar(); renderGoal(); },
@@ -2957,7 +3083,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V36');
+  tmVisit('V37');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;
