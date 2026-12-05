@@ -81,6 +81,8 @@ const DIRECTOR = fsrc.slice(fsrc.indexOf('const DIRECTOR = () => {') + 'const DI
       for (let r = 4; r < 120; r += 2) for (let a = 0; a < 6.28; a += 0.3) { const x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r); if (g.world.surfaceY(x, z) < lv - 2.5 && g.world.surfaceY(x + 3, z) < lv - 2.5 && g.world.surfaceY(x, z + 3) < lv - 2.5) return { x: x + 0.5, z: z + 0.5, lv }; }
       return null;
     };
+    // the way to face for a long run of open water
+    D.seaYaw = (x, z, lv) => { let best = 0, bestN = -1; for (let a = 0; a < 6.28; a += 0.2) { let k = 0; for (let r = 2; r < 24; r++) { if (g.world.surfaceY(Math.floor(x - Math.sin(a) * r), Math.floor(z - Math.cos(a) * r)) < lv - 1.5) k++; else break; } if (k > bestN) { bestN = k; best = a; } } return best; };
   });
 
   const SCENES = [
@@ -130,12 +132,14 @@ const DIRECTOR = fsrc.slice(fsrc.indexOf('const DIRECTOR = () => {') + 'const DI
     async () => {
       await tag('Flying'); await cap('Jumping between stars, then the thrusters as you come down on a new world.');
       await fly('europa');
+      await ev(() => { const g = __game; g.state.clock = (g.adv.dayLength() || 840) * 0.1; });
       await tag('Europa'); await cap('Europa: cold wind, the ice creaking and cracking, a deep hum from the sea below.');
       await beh('wander', { rate: 0.15 }); await play(7); await beh(null);
     },
     // 8 ------------------------------------------------------------ sea world: rain, waves, water, boat
     async () => {
       await fly('trappist1e');
+      await ev(() => { const g = __game; g.state.clock = (g.adv.dayLength() || 840) * 0.1; });
       await tag('TRAPPIST-1e'); await cap('The sea world: rain, waves on the shore and odd little birds.');
       await beh('pan', { rate: 0.25, pitch: 0.02 }); await play(4.5);
       const w = await ev(() => __D.water());
@@ -144,16 +148,16 @@ const DIRECTOR = fsrc.slice(fsrc.indexOf('const DIRECTOR = () => {') + 'const DI
         await ev((w) => { const g = __game, p = g.player.pos; __D.set(null); p.x = w.x; p.z = w.z; p.y = w.lv + 2.5; g.player.vel.y = -8; g.player.pitch = -0.4; }, w);
         await play(3.5);
         await cap('Boats have their own motor and the water rushing past.');
-        await ev((w) => { const g = __game, p = g.player.pos; p.y = w.lv + 0.2; g.player.pitch = -0.6; const o = { x: p.x, y: w.lv + 1.8, z: p.z }, d = { x: -Math.sin(g.player.yaw) * 0.5, y: -0.85, z: -Math.cos(g.player.yaw) * 0.5 }; g.give('boat', 1, true); g.mach.startBoat(o, d); g.player.pitch = -0.05; }, w);
-        await ev(() => __game.keys.add('KeyW')); await beh('pan', { rate: 0.12, pitch: -0.05 }); await ev(() => __game.keys.add('KeyW'));
+        await ev((w) => { const g = __game, p = g.player.pos; p.y = w.lv + 0.2; g.player.pitch = -0.6; const o = { x: p.x, y: w.lv + 1.8, z: p.z }, d = { x: -Math.sin(g.player.yaw) * 0.5, y: -0.85, z: -Math.cos(g.player.yaw) * 0.5 }; g.give('boat', 1, true); g.mach.startBoat(o, d); g.player.yaw = __D.seaYaw(p.x, p.z, w.lv); g.player.pitch = -0.05; }, w);
+        await ev(() => __game.keys.add('KeyW')); await beh(null); await ev(() => __game.keys.add('KeyW'));
         await play(5); await ev(() => { __game.keys.delete('KeyW'); __game.mach.getOff(); }); await beh(null);
       }
     },
     // 9 ------------------------------------------------------------ Star Kart
     async () => {
-      await tag('Star Kart'); await cap('Star Kart: countdown, engine, drifts and boosts.');
+      await ev(() => { __D.closeAll(); }); await tag('Star Kart'); await cap('Star Kart: countdown, engine, drifts and boosts.');
       await ev(() => { document.getElementById('raceBtn').click(); }); await play(0.3);
-      await ev(() => document.getElementById('rBots').click()); await play(0.3);
+      await ev(() => document.getElementById('rBots').click()); await ev(() => { const pz = document.getElementById('pause'); if (pz) pz.classList.add('hide'); }); await play(0.3);
       await play(2.5);
       await beh('kart', {}); await play(5);
       await beh('kart', { drift: true }); await play(1.6);

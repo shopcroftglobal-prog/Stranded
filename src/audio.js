@@ -513,7 +513,11 @@ export const setAmbience = W('setAmbience', _setAmbience);
 export const updateWorld = W('updateWorld', _updateWorld);
 sfx.loop = setLoop; sfx.enemyHit = enemyHit; sfx.enemyDie = enemyDie; sfx.voice = voice;
 for (const k of Object.keys(sfx)) if (!['loop', 'enemyHit', 'enemyDie', 'voice'].includes(k)) sfx[k] = W('sfx.' + k, sfx[k]);
-export function soundRecord(on) { REC = on ? [] : null; recT = 0; }
+export function soundRecord(on) {
+  REC = on ? [] : null; recT = 0;
+  // start the list with how things sound right now: volumes, music and the world sound
+  if (REC) REC.push([0, 'setVolume', [sfxVol]], [0, 'setMusic', [musicVol]], [0, 'setWorldVolume', [worldVol]], [0, 'setMood', [mood]], [0, 'restartMusic', []], [0, 'setRoarPitch', [roarPitch]], [0, 'setAmbience', [ambKind]]);
+}
 export function soundTime(t) { recT = t; }
 export function soundLog() { return REC; }
 // play a written-down list of sound calls into an offline mix; returns a WAV file as base64 text
