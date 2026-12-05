@@ -214,7 +214,7 @@ export function createVillages(G) {
         for (const [k, n] of Object.entries(give)) k === 'coins' ? G.addCoins(-n) : G.take(k, n);
         for (const [k, n] of Object.entries(tr.get)) k === 'coins' ? G.addCoins(n) : G.give(k, n, true);
         S().vtrades = (S().vtrades || 0) + 1;
-        G.sfx.coin(); G.track('trade'); G.toast(`Traded: +${words(tr.get)}`);
+        G.sfx.coin(); G.sfx.trade(); G.track('trade'); G.toast(`Traded: +${words(tr.get)}`);
         if (S().vtrades === 10) G.banner('Friend of the village', 'Coin prices are 10% lower with every villager now.');
         render(el, head); G.writeSave();
       };

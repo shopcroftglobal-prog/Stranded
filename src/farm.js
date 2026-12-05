@@ -37,7 +37,7 @@ export function createFarm(G) {
     if (G.world.get(hit.x, y, hit.z) !== B.AIR) return false;
     G.take(item, 1);
     const c = plant(kind, hit.x, y, hit.z);
-    G.sfx.place(); G.track('plant');
+    G.sfx.plant(); G.track('plant');
     const mins = Math.round(growMs(c) / 60000);
     G.toast(`Planted. ${CROPS[kind].name.replace(' plant', '')} will be ready in about ${mins} minute${mins > 1 ? 's' : ''}${c.w ? ' (watered by the ice close by, so twice as fast)' : '. Put ice close by to make it grow twice as fast'}.`);
     if (G.note(`crop_${kind}`)) setTimeout(() => G.toast(CROPS[kind].fact), 2600);
@@ -59,7 +59,7 @@ export function createFarm(G) {
     G.give(C.crop, n, true);
     let seeds = C.seed === C.crop ? 0 : 1 + (Math.random() < 0.5 ? 1 : 0);
     if (seeds) G.give(C.seed, seeds, true);
-    G.sfx.catch(); G.track('harvest');
+    G.sfx.harvest(); G.track('harvest');
     let msg = `+${n} ${ITEMS[C.crop].name}${seeds ? `, +${seeds} ${ITEMS[C.seed].name}` : ''}`;
     if (replant) {
       // using a ripe crop picks it and plants it again, if you have a seed
@@ -112,7 +112,7 @@ export function createFarm(G) {
     s.food = Math.min(MAX_FOOD, (s.food ?? MAX_FOOD) + it.food);
     if (it.heal) G.heal(it.heal);
     if (it.air) s.air = Math.min(100, s.air + it.air);
-    G.sfx.catch(); G.track('eat');
+    (it.drink ? G.sfx.drink : G.sfx.eat)(); G.track('eat');
     const extra = [it.heal ? 'health' : '', it.air ? 'air' : ''].filter(Boolean);
     G.toast(`You ate ${/^[aeiou]/i.test(it.name) ? 'an' : 'a'} ${it.name}. Food${extra.length ? ', ' + extra.join(' and ') : ''} up.`);
     if (G.note(item)) { }
@@ -143,7 +143,7 @@ export function createFarm(G) {
       b.onclick = () => {
         if (!Object.entries(r.need).every(([k, n]) => G.has(k) >= n)) return;
         for (const [k, n] of Object.entries(r.need)) G.take(k, n);
-        G.give(r.out, r.n, true); G.sfx.craft(); G.track('cook');
+        G.give(r.out, r.n, true); G.sfx.cook(); G.track('cook');
         G.toast(`Cooked ${ITEMS[r.out].name}!`); if (G.note(r.out)) { }
         renderStove(el); G.writeSave();
       };

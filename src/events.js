@@ -86,6 +86,7 @@ export function createEvents(G, adv) {
         const tx = P().x + Math.cos(a) * r, tz = P().z + Math.sin(a) * r;
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshLambertMaterial({ color: 0xffc23a, emissive: 0xff8a1a, emissiveIntensity: 1.5 }));
         scene.add(m);
+        if (rocks.length < 2) sfx.whistle();
         rocks.push({ m, p: new THREE.Vector3(tx - 20, P().y + 50, tz - 8), v: new THREE.Vector3(20, -50, 8).normalize().multiplyScalar(34) });
       }
     }

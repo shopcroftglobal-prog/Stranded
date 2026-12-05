@@ -83,7 +83,7 @@ export function createMounts(G, adv) {
     if (!tamed()) {
       if (G.has(M.food) < 1) { G.toast(`The ${M.name} sniffs your hands. It likes ${ITEMS[M.food].name}.`); return true; }
       G.take(M.food, 1); mt.fed = (mt.fed || 0) + 1;
-      G.hearts(mt.x + 0.5, mt.y + 1.4, mt.z + 0.5); sfx.catch();
+      G.hearts(mt.x + 0.5, mt.y + 1.4, mt.z + 0.5); sfx.voice('animal'); sfx.eat();
       if (mt.fed >= M.feeds) {
         profile.mounts = profile.mounts || {}; profile.mounts[W()] = { at: Date.now() }; saveProfile();
         G.note('mount'); G.track('tame');
@@ -98,7 +98,7 @@ export function createMounts(G, adv) {
     const p = G.player.pos, mt = S().mount;
     riding = true; p.x = mt.x; p.z = mt.z; p.y = mt.y + 0.1;
     G.toast(G.touch ? `Riding the ${info().name}! Tap Use to get off.` : `Riding the ${info().name}! Right click to get off.`);
-    G.track('ride'); sfx.jump();
+    G.track('ride'); sfx.jump(); sfx.voice('animal');
   }
   function getOff(quiet) {
     riding = false;

@@ -195,7 +195,7 @@ export function createRobot(G, adv) {
     if (profile.coins < ROBOT_BUILD.coins) return false;
     for (const [k, n] of Object.entries(ROBOT_BUILD.need)) G.take(k, n);
     profile.coins -= ROBOT_BUILD.coins; profile.buddy = true; R().lv = 1; saveProfile(); G.writeSave();
-    sfx.win(); G.banner('Buddy is alive!', 'Your helper robot is ready. Give it a job on its page.');
+    sfx.voice('robot'); sfx.win(); G.banner('Buddy is alive!', 'Your helper robot is ready. Give it a job on its page.');
     return true;
   }
   function upgrade() {

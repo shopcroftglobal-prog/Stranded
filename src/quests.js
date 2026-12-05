@@ -197,7 +197,7 @@ export function createQuests(ui) {
     profile.badges[id] = Date.now();
     profile.coins += BADGE_COINS;
     saveProfile();
-    ui.sfx.win();
+    (ui.sfx.badge || ui.sfx.win)();
     ui.banner(`Badge: ${b.name}!`, `${b.note} +${BADGE_COINS} coins.`);
     return true;
   }

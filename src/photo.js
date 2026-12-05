@@ -98,7 +98,7 @@ export function createPhoto(G) {
       x.fillStyle = '#ffb060'; x.font = `${Math.round(bars * 0.32)}px monospace`; x.textAlign = 'right'; x.textBaseline = 'bottom'; x.fillText(`${place} · ${date}`, W - 10, H + bars - 8);
     }
     if (flash) { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
-    G.sfx.click();
+    G.sfx.shutter();
     const name = `stranded-${place.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now() % 1e8}.png`;
     out.toBlob(async (blob) => {
       busy = false;

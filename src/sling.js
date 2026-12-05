@@ -22,7 +22,7 @@ export function createSling(G, adv) {
     const p = o.clone().addScaledVector(dir, 0.6);
     m.position.copy(p); G.scene.add(m);
     shots.push({ m, p, v: dir.clone().multiplyScalar(SPEED).add(new THREE.Vector3(0, 0.6, 0)), life: LIFE });
-    G.sfx.swing(); G.swingArm();
+    G.sfx.sling(); G.swingArm();
     return true;
   }
   function stop(s, k) { G.scene.remove(s.m); shots.splice(k, 1); }

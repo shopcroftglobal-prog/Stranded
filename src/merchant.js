@@ -69,7 +69,7 @@ export function createMerchant(G, adv) {
     man = makeTrader('sky'); scene.add(man);
     arriveT = 3;
     G.note('merchant');
-    sfx.wave(); G.banner('A merchant ship is landing!', `Rare goods for 4 minutes. Walk up to the merchant and ${G.touch ? 'tap Use' : 'right click'}.`);
+    sfx.arrive(); G.banner('A merchant ship is landing!', `Rare goods for 4 minutes. Walk up to the merchant and ${G.touch ? 'tap Use' : 'right click'}.`);
   }
   function leave() { if (ship) scene.remove(ship); if (man) scene.remove(man); ship = man = null; at = null; if (!document.getElementById('merchantPanel').classList.contains('hide')) G.closePanels(); }
   function update(dt) {

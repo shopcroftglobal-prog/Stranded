@@ -27,7 +27,7 @@ export function createMachines(G) {
   function toggleSwitch(hit) {
     G.world.set(hit.x, hit.y, hit.z, hit.id === B.SWITCH ? B.SWITCH_ON : B.SWITCH);
     parts()[k3(hit.x, hit.y, hit.z)] = 1;
-    G.sfx.pop(); dirty = true; solve();
+    G.sfx.lever(); dirty = true; solve();
     G.track('switch');
   }
   let dirty = true, tickT = 0, blinkT = 0;
@@ -66,7 +66,7 @@ export function createMachines(G) {
     }
     // turn things on, and turn off what we turned on before
     const before = s.powered || [];
-    for (const key of devices) { const [x, y, z] = key.split(',').map(Number), id = w.get(x, y, z); if (ON[id] && ON[id] !== id) { w.set(x, y, z, ON[id]); if (id === B.DOOR || id === B.GATE) G.sfx.place(); } }
+    for (const key of devices) { const [x, y, z] = key.split(',').map(Number), id = w.get(x, y, z); if (ON[id] && ON[id] !== id) { w.set(x, y, z, ON[id]); if (id === B.DOOR) G.sfx.door(true); if (id === B.GATE) G.sfx.gate(); } }
     for (const key of before) if (!devices.has(key)) { const [x, y, z] = key.split(',').map(Number), id = w.get(x, y, z); if (OFF[id] && OFF[id] !== id) w.set(x, y, z, OFF[id]); }
     s.powered = [...devices];
   }
@@ -85,7 +85,7 @@ export function createMachines(G) {
       const [x, y, z] = key.split(',').map(Number), id = w.get(x, y, z);
       if (id === B.PLATE || id === B.PLATE_ON) {
         const on = feet.some(p => Math.floor(p.x) === x && Math.floor(p.z) === z && p.y >= y - 0.2 && p.y < y + 1.2);
-        if (on !== (id === B.PLATE_ON)) { w.set(x, y, z, on ? B.PLATE_ON : B.PLATE); dirty = true; if (on) G.sfx.pop(); }
+        if (on !== (id === B.PLATE_ON)) { w.set(x, y, z, on ? B.PLATE_ON : B.PLATE); dirty = true; G.sfx.lever(); }
       } else if (blink && (id === B.BLINKER || id === B.BLINKER_ON)) { w.set(x, y, z, id === B.BLINKER ? B.BLINKER_ON : B.BLINKER); dirty = true; }
     }
     if (dirty) solve();
@@ -123,7 +123,7 @@ export function createMachines(G) {
     if (!FISH_WORLDS.includes(id)) { G.toast(`No fish live on ${G.look.planet.name}. Try a world with a sea or thick ice, like Europa.`); return true; }
     fish = { ...spot, wait: 3 + Math.random() * 6, bite: 0, t: 0 };
     bobber.position.set(spot.x, spot.y, spot.z); bobber.visible = true; line.visible = true;
-    G.sfx.swing(); G.swingArm();
+    G.sfx.swing(); G.swingArm(); setTimeout(() => G.sfx.cast(), 120); setTimeout(() => G.sfx.splash(), 600);
     G.toast(spot.ice ? 'You made a hole in the ice and dropped your line. Wait for a bite...' : 'Cast! Wait for a bite...');
     return true;
   }
@@ -136,7 +136,7 @@ export function createMachines(G) {
     else if (r < 0.88) { G.give('gem', 1, true); msg = 'Something glitters on the hook: a Gem!'; }
     else if (r < 0.9) { G.addCoins(100); msg = 'A golden fish! +100 coins.'; G.note('goldfish'); }
     else { G.give('oldcan', 1, true); msg = 'Just an Old can. Someone dropped it here long ago.'; }
-    G.sfx.catch(); G.track('fish'); G.note('fishing');
+    G.sfx.reel(); G.sfx.splash(); setTimeout(() => G.sfx.catch(), 350); G.track('fish'); G.note('fishing');
     G.toast(msg);
     stopFishing();
     return true;
@@ -184,7 +184,7 @@ export function createMachines(G) {
     G.take('boat', 1);
     Object.assign(ride, { kind: 'boat', speed: 0 });
     const p = G.player.pos; p.x = spot.x; p.z = spot.z; p.y = spot.y - 0.25; G.player.vel.x = G.player.vel.z = G.player.vel.y = 0;
-    boatM.visible = true; G.sfx.craft(); G.track('boat'); G.note('boat');
+    boatM.visible = true; G.sfx.splash(true); G.track('boat'); G.note('boat');
     G.toast(G.touch ? 'Sailing! Push the pad up to go, left and right to turn. Jump to get off.' : 'Sailing! W to go, S to slow down, A and D to turn. Space to get off.');
     return true;
   }
@@ -228,7 +228,7 @@ export function createMachines(G) {
     Object.assign(ride, { kind: 'cart', speed: 0, cell: [hit.x, hit.y, hit.z], dir, t: 0, from: [hit.x, hit.y, hit.z], to: null });
     ride.to = nextCell(ride.from, dir);
     const p = G.player.pos; p.x = hit.x + 0.5; p.y = hit.y + 0.3; p.z = hit.z + 0.5;
-    cartM.visible = true; G.sfx.craft(); G.track('cart'); G.note('cart');
+    cartM.visible = true; G.sfx.place('metal'); G.track('cart'); G.note('cart');
     G.toast(G.touch ? 'All aboard! Push the pad up to go, down to brake. Jump to get off.' : 'All aboard! W to go, S to brake. Space to get off.');
     return true;
   }
@@ -298,7 +298,7 @@ export function createMachines(G) {
   }
   return {
     placed, removed, toggleSwitch, solve, update, useRod, startBoat, startCart, getOff,
-    riding: () => ride.kind, ride: (dt, input) => (ride.kind === 'boat' ? updateBoat(dt, input) : updateCart(dt, input)),
+    riding: () => ride.kind, rideSpeed: () => ride.speed, ride: (dt, input) => (ride.kind === 'boat' ? updateBoat(dt, input) : updateCart(dt, input)),
     get fishing() { return fish; }, stopFishing, get rideInfo() { return ride; },
   };
 }

@@ -49,7 +49,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { shipBlocks, SMOKE_POINTS, DEBRIS, SHIP_BASE } from './ship.js';
-import { initAudio, sfx, setVolume, setMusic, setMood, startMusic, restartMusic } from './audio.js';
+import { initAudio, sfx, setVolume, setMusic, setMood, startMusic, restartMusic, soundRecord, soundTime, soundLog, renderSoundLog } from './audio.js';
+import { createSounds, matOf } from './sounds.js';
 import { createAdventure, MAX_HP, MAX_AIR, LAST_WAVE, STAGES, stageOf, DRAGONS, FINDS, RARE_OF } from './adventure.js';
 import { profile, loadProfile, saveProfile, note, wavesOn, waveMode, waveKey, WORLD_ORDER } from './profile.js';
 import { createFarm, MAX_FOOD } from './farm.js';
@@ -95,7 +96,7 @@ const TOUCH = params.has('touch') || (!params.has('desktop') && !!(window.matchM
 const LIGHT = TOUCH || params.has('light');
 // player settings, kept in this browser
 const SETTINGS_KEY = 'stranded-settings-v1';
-const settings = Object.assign({ sound: 0.35, music: 0.5, quality: LIGHT ? 'low' : 'normal', mouse: 1 }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
+const settings = Object.assign({ sound: 0.35, music: 0.5, world: 0.7, quality: LIGHT ? 'low' : 'normal', mouse: 1 }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
 const QUALITY = { low: { r: 3, px: 1 }, normal: { r: LIGHT ? 4 : 6, px: LIGHT ? 1.5 : 2 }, high: { r: LIGHT ? 6 : 8, px: 2 } };
 let RENDER_R = Math.max(2, Math.min(10, +params.get('r') || QUALITY[settings.quality].r));
 if (TOUCH) document.body.classList.add('touch');
@@ -203,6 +204,7 @@ let visiting = null;   // { back, name } while you look around someone's base
 let inCamp = false, friends = null, chat = null, quests = null, pets = null, hooks = null, treasures = null;
 let world, player;
 let playing = false, paused = false;
+let sounds = null;   // world sounds, creatures, engines and warnings (sounds.js)
 let shipMesh = null, launchT = -1, gameIsOver = false;
 
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -415,7 +417,7 @@ function renderHotbar() {
     const s = document.createElement('div');
     s.className = 'slot' + (i === state.sel ? ' sel' : '');
     s.innerHTML = `<span class="k">${i + 1}</span>` + (item ? `<img src="${icon(item)}" alt="${ITEMS[item].name}"><span class="n">${creative() && has(item) >= 999 ? '∞' : has(item)}</span>` : '');
-    s.onclick = () => { state.sel = i; renderHotbar(); };
+    s.onclick = () => { state.sel = i; sfx.select(); renderHotbar(); };
     hb.appendChild(s);
   });
   const it = state.hotbar[state.sel];
@@ -655,7 +657,7 @@ const CREATIVE_BLOCKS = () => Object.keys(ITEMS).filter(k => (ITEMS[k].hold || (
 // ---- potions: drink one for a few minutes of something special
 function drink(item) {
   const it = ITEMS[item];
-  take(item, 1); give('bottle', 1, true); sfx.catch(); G.track('potion');
+  take(item, 1); give('bottle', 1, true); sfx.drink(); G.track('potion');
   if (it.drink === 'heal') { adv.heal(14); toast('You drank a Healing potion. Health up!'); return; }
   state.fx = state.fx || {};
   state.fx[it.drink] = Math.max(state.fx[it.drink] || 0, 0) + it.secs;
@@ -797,6 +799,7 @@ const G = {
 let homeLv = 0;
 let swingT = 0;
 const adv = createAdventure(G);
+sounds = createSounds(G, adv);
 const farm = createFarm(G);
 const mach = createMachines(G);
 const vill = createVillages(G);
@@ -1146,7 +1149,7 @@ function renderForge() {
       for (const [k, n] of Object.entries(r.need)) take(k, n);
       if (r.final) {
         give(r.out, 1); profile.final = profile.final || {}; profile.final[r.out] = (profile.final[r.out] || 0) + 1;
-        saveProfile(); sfx.craft(); renderForge(); writeSave();
+        saveProfile(); sfx.forge(); renderForge(); writeSave();
         if (r.out === 'antimatter') { banner('Antimatter cell made!', has('antimatter') >= 2 ? 'You have 2 cells. Open the star map (M) and fit the Galaxy drive!' : 'The Galaxy drive needs 2. Make one more.'); bits.burst(player.pos.x - 0.5, player.pos.y + 1, player.pos.z - 0.5, GOLDS); }
         else toast(`Made a ${it.name}!`);
         return;
@@ -1156,7 +1159,7 @@ function renderForge() {
       const slot = it.weapon ? 'weapon' : 'shield', lvl = it.weapon || it.shield;
       const cur = profile.gear[slot];
       if (!cur || (ITEMS[cur].weapon || ITEMS[cur].shield) < lvl) profile.gear[slot] = r.out;
-      saveProfile(); sfx.craft(); toast(`Made a ${it.name}!`); renderForge(); writeSave();
+      saveProfile(); sfx.forge(); toast(`Made a ${it.name}!`); renderForge(); writeSave();
     };
     row.appendChild(b); list.appendChild(row);
   }
@@ -1285,7 +1288,7 @@ function travel(dest) {
   writeSave();
   const p = planetById(dest), st = STARS[starOf(dest)];
   $('travelText').innerHTML = `Flying to <b>${p.name}</b><br><span class="sub">${st.galaxy ? 'The Galaxy drive burns antimatter... 2.5 million light years to the Andromeda galaxy' : st.ly ? st.ly + ' light years' : 'across the Solar System'}</span>`;
-  openPanel('travel');
+  openPanel('travel'); sfx.warp(!!st.galaxy);
   setTimeout(() => {
     if (station) { scene.remove(planetBelow); }
     if (visiting) endVisit();
@@ -1306,7 +1309,7 @@ function travel(dest) {
     closePanels();
     if (!(G.wilds && G.wilds.arrived(p, !save))) banner(`Welcome to ${p.name}`, p.blurb);
     playMusic(p.id);
-    sfx.install();
+    sfx.arrive();
   }, 2200);
 }
 $('mapClose').onclick = () => { if (mapFromWin) { landAgain(); } else closePanels(); };
@@ -1760,6 +1763,7 @@ document.addEventListener('pointerlockchange', () => {
   else if (playing && !panelOpen() && launchT < 0 && !travelTo) openPanel('pause');
 });
 function openPanel(id) {
+  if ($(id).classList.contains('hide') && !['title', 'travel'].includes(id)) { if (id === 'bookPanel' || id === 'landPanel' || id === 'signPanel') sfx.page(); else if (id === 'mapPanel') sfx.paper(); else sfx.open(); }
   for (const p of panels) $(p).classList.add('hide');
   $(id).classList.remove('hide');
   $('lockmsg').classList.add('hide');
@@ -1786,6 +1790,7 @@ function openPanel(id) {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function closePanels(relock = true) {
+  if (playing && panels.some(p => !['title', 'travel'].includes(p) && !$(p).classList.contains('hide'))) sfx.close();
   for (const p of panels) $(p).classList.add('hide');
   if (document.activeElement && document.activeElement.id === 'signText') document.activeElement.blur();
   if (relock) resume();
@@ -1795,6 +1800,8 @@ function resume() {
   if (!dragMode) { requestLock(); if (!document.pointerLockElement) $('lockmsg').classList.remove('hide'); }
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closePanels()));
+// every button gives a small soft tap when pressed
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('button'); if (b && !b.disabled) sfx.tap(); }, true);
 $('launchBtn').onclick = () => { if (state.won) { mapFromWin = false; openPanel('mapPanel'); } else launch(); };
 $('mapBtn').onclick = () => { mapFromWin = true; openPanel('mapPanel'); };
 $('stayBtn').onclick = landAgain;
@@ -1866,7 +1873,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') findShip();
   if (e.code === 'KeyR') openPrizes();
   if (e.code === 'KeyH' && launchT < 0) { bookWorld = '_shop'; openPanel('bookPanel'); }
-  if (/^Digit[1-9]$/.test(e.code)) { state.sel = +e.code[5] - 1; renderHotbar(); }
+  if (/^Digit[1-9]$/.test(e.code)) { state.sel = +e.code[5] - 1; sfx.select(); renderHotbar(); }
   if (e.code === 'KeyG' && (params.has('debug') || profile.free || creative())) { player.fly = !player.fly; toast(player.fly ? 'Flying: Space to go up, C to go down. G to stop.' : 'Flying off.'); }
   if (e.code === 'Space') e.preventDefault();
   keys.add(e.code);
@@ -1902,7 +1909,7 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('wheel', (e) => {
   if (!playing || panelOpen()) return;
-  state.sel = (state.sel + (e.deltaY > 0 ? 1 : 8)) % 9; renderHotbar();
+  state.sel = (state.sel + (e.deltaY > 0 ? 1 : 8)) % 9; sfx.select(); renderHotbar();
 }, { passive: true });
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -2039,12 +2046,12 @@ function updateDig(dt) {
   }
   dig.p += creative() ? dt * 8 : dt * TOOL_SPEED[tier] / b.time * (1 + 0.2 * (profile.ups && profile.ups.dig || 0));
   dig.hitT -= dt;
-  if (dig.hitT <= 0) { dig.hitT = 0.22; sfx.hit(b.time > 1.5); bits.chips(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, colorsOf(hit.id), 4); }
+  if (dig.hitT <= 0) { dig.hitT = 0.22; sfx.hit(b.time > 1.5, matOf(hit.id)); bits.chips(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, colorsOf(hit.id), 4); }
   crackBox.visible = true; crackBox.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
   crackMat.map = cracks[Math.min(5, Math.floor(dig.p * 6))];
   if (dig.p >= 1 && b.crop) {
     // picking a plant: ripe ones give food and seeds
-    bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id)); sfx.break(false);
+    bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id)); sfx.harvest();
     if (creative()) world.set(hit.x, hit.y, hit.z, B.AIR); else farm.pickCrop(hit.x, hit.y, hit.z, hit.id, false);
     dig.on = false; dig.p = 0; crackBox.visible = false; writeSave(); return;
   }
@@ -2058,13 +2065,13 @@ function updateDig(dt) {
   if (dig.p >= 1 && creative()) {
     world.set(hit.x, hit.y, hit.z, B.AIR);
     if (hit.id === B.SOIL) farm.soilGone(hit.x, hit.y, hit.z);
-    bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id)); sfx.break(b.time > 1.5);
+    bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id)); sfx.break(b.time > 1.5, matOf(hit.id));
     dig.on = false; dig.p = 0; crackBox.visible = false; return;
   }
   if (dig.p >= 1) {
     world.set(hit.x, hit.y, hit.z, B.AIR);
     bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id));
-    sfx.break(b.time > 1.5);
+    sfx.break(b.time > 1.5, matOf(hit.id));
     if (b.item) give(b.item, 1);
     if (b.item && events.double()) give(b.item, 1, true);
     juice.broke(hit.id, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
@@ -2155,7 +2162,7 @@ function useAction() {
   if (use === 'box') { openBox = `${hit.x},${hit.y},${hit.z}`; openPanel('boxPanel'); return; }
   if (use === 'rig' && creative()) { toast('Mining rigs only dig in Survival.'); return; }
   if (use === 'rig') { openRig = [hit.x, hit.y, hit.z]; openPanel('rigPanel'); return; }
-  if (use === 'door') { world.set(hit.x, hit.y, hit.z, hit.id === B.DOOR ? B.DOOR_OPEN : B.DOOR); sfx.place(); return; }
+  if (use === 'door') { world.set(hit.x, hit.y, hit.z, hit.id === B.DOOR ? B.DOOR_OPEN : B.DOOR); sfx.door(hit.id === B.DOOR); return; }
   if (use === 'home') {
     if (!state.flag || state.flag.x !== hit.x || state.flag.y !== hit.y || state.flag.z !== hit.z) { state.flag = { x: hit.x, y: hit.y, z: hit.z, name: (state.flag && state.flag.name) || '' }; toast('This flag is your home now.'); }
     openPanel('homePanel'); return;
@@ -2164,14 +2171,14 @@ function useAction() {
     const k = `${hit.x},${hit.y},${hit.z}`, g = state.gardens || (state.gardens = {});
     if (hit.id === B.GARDEN_RIPE) {
       world.set(hit.x, hit.y, hit.z, B.GARDEN); g[k] = Date.now();
-      give('fruit', 2, true); sfx.catch(); if (note(look.planet.id, 'fruit')) toast('New in your book: Moss fruit! Hold it and use it to eat.');
+      give('fruit', 2, true); sfx.harvest(); if (note(look.planet.id, 'fruit')) toast('New in your book: Moss fruit! Hold it and use it to eat.');
       writeSave(); return;
     }
     if (!g[k]) g[k] = Date.now();
     const left = Math.max(0, Math.ceil((g[k] + growTime(homeLv) - Date.now()) / 1000));
     toast(`Moss fruit is growing. Ready in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`); return;
   }
-  if (use === 'bed') { state.home = { x: hit.x, y: hit.y, z: hit.z }; if (!adv.sleep()) { } writeSave(); return; }
+  if (use === 'bed') { state.home = { x: hit.x, y: hit.y, z: hit.z }; if (adv.sleep()) sfx.sleep(); writeSave(); return; }
   if (use === 'airmaker' && !state.hotbar[state.sel]) { toast('Air maker: stand near it to fill your air.'); return; }
   const item = state.hotbar[state.sel];
   if (!item || !ITEMS[item].block) { toast(says('Pick a block to place (1 to 9)')); return; }
@@ -2188,7 +2195,7 @@ function useAction() {
   world.set(x, y, z, pid);
   mach.placed(x, y, z, pid);
   take(item, 1);
-  if (pid === B.SIGN) { sfx.place(); signs.open(x, y, z); state.stats.placed++; G.track('place'); return; }
+  if (pid === B.SIGN) { sfx.place('wood'); signs.open(x, y, z); state.stats.placed++; G.track('place'); return; }
   if (item === 'flag') {
     const moved = !!state.flag;
     state.flag = { x, y, z, name: (state.flag && state.flag.name) || '' };
@@ -2202,7 +2209,7 @@ function useAction() {
     toast(`Mining rig set up! It will dig: ${Object.keys(ores).map(k => ITEMS[k].name).join(', ')}.`);
   }
   state.stats.placed++; G.track('place');
-  sfx.place();
+  sfx.place(matOf(pid));
 }
 
 // ---------------- main loop ----------------
@@ -2230,6 +2237,17 @@ function frame(filmDt, noDraw) {
   const dt = G.juice ? G.juice.scale(rawDt) : rawDt;
   if (FILM) clock.elapsedTime += dt;
   if (chat) chat.update(dt);
+  if (sounds) {
+    const wid = look.planet.id, wet = weatherOn || params.has('weather');
+    sounds.update(rawDt, {
+      playing, race: race.active, title: !$('title').classList.contains('hide'), station: !!station, camp: inCamp, world: wid,
+      night: adv.isDark(), storm: !!(state.storm && state.storm.on) || (wid === 'proxima' && wet),
+      rain: wid === 'trappist1e' && wet, thunder: wid === 'trappist1e',
+      air: state.air ?? 100, hp: state.hp ?? 20, maxHp: MAX_HP, food: state.food, safeAir: G.calm() || nearShip() || launchT >= 0,
+      riding: mach.riding(), rideSpeed: mach.rideSpeed ? mach.rideSpeed() : 0, mounted: !!mounts.riding,
+      villagers: vill.people ? vill.people.map(v => v.pos) : [],
+    });
+  }
   tmTick(dt, playing);
   if (race.active) { race.frame(dt); nextFrame(); return; }
   if (playing && friends) friends.update(dt, clock.elapsedTime);
@@ -2246,9 +2264,9 @@ function frame(filmDt, noDraw) {
     const ev = mach.riding() ? (mach.ride(dt, input), {}) : player.update(dt, input);
     updateGuide(dt, ev);
     updateRover(dt);
-    if (ev.stepped) sfx.step();
+    if (ev.stepped && !player.swimming) sfx.step(sounds.ground());
     if (ev.jumped) sfx.jump();
-    if (ev.landed) { sfx.step(); const gx = Math.floor(player.pos.x), gy = Math.floor(player.pos.y) - 1, gz = Math.floor(player.pos.z), gid = world.get(gx, gy, gz); if (gid) bits.puff(player.pos.x, player.pos.y, player.pos.z, colorsOf(gid)); }
+    if (ev.landed) { sfx.land(sounds.ground(), player.vel && player.vel.y < -12); const gx = Math.floor(player.pos.x), gy = Math.floor(player.pos.y) - 1, gz = Math.floor(player.pos.z), gid = world.get(gx, gy, gz); if (gid) bits.puff(player.pos.x, player.pos.y, player.pos.z, colorsOf(gid)); }
     if (ev.stepped && !player.rover && !player.swimming) { const gid = world.get(Math.floor(player.pos.x), Math.floor(player.pos.y) - 1, Math.floor(player.pos.z)); if (gid === B.REDDIRT || gid === B.DUST) prints.step(player.pos.x, Math.floor(player.pos.y), player.pos.z, player.yaw); }
     if (player.pos.y < -20) { player.pos.y = world.surfaceY(Math.floor(player.pos.x), Math.floor(player.pos.z)) + 2; player.vel.y = 0; }
     state.stats.time += dt;
@@ -3086,7 +3104,7 @@ function toggleRover() {
   player.rover = !player.rover;
   if (player.rover) {
     if (!roverM) { roverM = makeRover(profile.roverLook || 'sun'); roverLookNow = profile.roverLook || 'sun'; scene.add(roverM); }
-    roverM.visible = true; sfx.craft();
+    roverM.visible = true; sfx.engineStart();
     toast(TOUCH ? 'Driving! Push the pad up to go, left and right to turn. Tap Drive to get out.' : 'Driving! W to go, S to back up, A and D to turn. V to get out.');
     G.track('drive');
   } else { if (roverM) roverM.visible = false; toast('You hopped out of the Rover.'); }
@@ -3137,7 +3155,7 @@ function playMusic(where) { applySettings(); const m = MOODS[where] || 'calm'; i
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { } }
 function useGlow() { return settings.quality !== 'low' && !race.active; }
 function applySettings() {
-  setVolume(settings.sound); setMusic(settings.music);
+  setVolume(settings.sound); setMusic(settings.music); if (sounds) sounds.volume(settings.world);
   const q = QUALITY[settings.quality];
   if (!params.get('r')) RENDER_R = q.r;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px)); renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -3177,7 +3195,7 @@ function renderSettings() {
   const dnote = hardcore() ? 'Hardcore is always Hard.' : DIFF[profile.diff].note;
   $('setBody').innerHTML = row('Difficulty', '<div>' + ['easy', 'normal', 'hard'].map(d => `<button class="${(hardcore() ? 'hard' : profile.diff) === d ? 'on' : ''}" data-d="${d}"${hardcore() ? ' disabled' : ''}>${DIFF[d].name}</button>`).join('') + '</div>')
     + `<p class="sub" style="margin:-4px 0 8px">${dnote}</p>`
-    + row('Sound effects', pct('sound')) + row('Music', pct('music'))
+    + row('Music', pct('music')) + row('Effects', pct('sound')) + row('World sounds', pct('world'))
     + row('Picture', '<div>' + ['low', 'normal', 'high'].map(q => `<button class="${settings.quality === q ? 'on' : ''}" data-q="${q}">${{ low: 'Fast', normal: 'Normal', high: 'Far view' }[q]}</button>`).join('') + '</div>')
     + row(TOUCH ? 'Look speed' : 'Mouse speed', `<input type="range" min="30" max="250" value="${Math.round(settings.mouse * 100)}" data-k="mouse">`)
     + row('Game feel', '<div>' + [['shake', 'Screen shake'], ['slow', 'Slow motion'], ['sparkle', 'Ore sparkle']].map(([k, n]) => `<button data-feel="${k}" class="${G.feel(k) ? 'on' : ''}">${n}</button>`).join('') + '</div>')
@@ -3206,6 +3224,8 @@ $('newBtn').onclick = () => {
 if (FILM) frame(); else requestAnimationFrame(frame);
 
 // hooks for automated testing and screenshots
+// for tests and films: write down every sound, then mix it into a recording
+window.__sound = { record: soundRecord, time: soundTime, log: soundLog, render: renderSoundLog, sfx };
 window.__game = {
   wilds, PLANETS, planetById, worldParams, G, mounts, merchant, raiders, rival, hatchery, ruins, events, season,
   signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize, social, juice, photo, badges, settings, BADGES, sfx, track: (e, n) => G.track(e, n), visitBase, leaveVisit, get visiting() { return visiting; },
