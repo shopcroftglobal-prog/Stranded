@@ -336,7 +336,7 @@ body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; 
 .chatlist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #guide { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); background: rgba(26,9,5,0.85); border: 2px solid #ffd060; padding: 8px 16px; text-align: center; font-size: 17px; max-width: min(520px, 90vw); pointer-events: none; }
 #guide small { display: block; color: #ffd060; font-size: 12px; }
-#bookList .quest { grid-column: 1 / -1; }
+#bookList .quest, #bookList > .jobHead, #bookList > .streak, #bookList > .jobClaim, #bookList > p, #bookList > .full { grid-column: 1 / -1; }
 .quest.fin { grid-template-columns: auto 1fr; } .fic { width: 32px; height: 32px; image-rendering: pixelated; }
 .fhead { margin: 12px 0 4px; padding: 8px; border: 1px solid #8a9cff; background: rgba(60,70,140,0.25); display: grid; gap: 4px; } .fhead span { font-size: 12px; color: #d8e0ff; }
 #fbStars { display: flex; gap: 6px; justify-content: center; margin: 10px 0; } #fbStars button { font-size: 26px; padding: 2px 10px; color: #6a4a3a; } #fbStars button.on { color: #ffd54a; }
@@ -356,6 +356,85 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
 .titem img { width: 48px; height: 48px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
 .titem.got { border-color: #e8c547; background: #2a1408; }
 .titem small { display: block; opacity: 0.7; font-size: 11px; }
+#newsLine { position: absolute; right: 10px; top: 186px; padding: 4px 10px; font-size: 13px; color: #ffe0a0; max-width: 300px; text-align: right; }
+.touch #newsLine { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 8px; font-size: 12px; }
+#dashSay { position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%); padding: 8px 14px; max-width: min(520px, 90vw); color: #ffe8d0; border-color: #c4302a; }
+#bossBar { position: absolute; left: 50%; top: 136px; transform: translateX(-50%); width: min(460px, 70vw); padding: 6px 10px; text-align: center; }
+#bossBar b { color: #ffd060; font-size: 18px; } #bossBar .bbar { height: 12px; margin-top: 4px; background: #1a0905; border: 1px solid #6e2d18; position: relative; }
+#bossBar .bbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ff6a4a, #c4302a); transition: width .15s; }
+.seasonBar { position: relative; height: 22px; background: #1a0905; border: 1px solid #6e2d18; margin: 4px 0 8px; }
+.seasonBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ffd060, #c48a1a); } .seasonBar span { position: relative; display: block; text-align: center; font-size: 13px; line-height: 22px; }
+.yard .ytools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.ptool { display: flex; align-items: center; gap: 4px; padding: 4px 7px; font-size: 13px; background: #2a2220; }
+.ptool img { width: 20px; height: 20px; image-rendering: pixelated; }
+.ptool.on { background: #8a4a1c; outline: 2px solid #ffb060; }
+.yard .ymain { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.yard .ydecks { display: flex; gap: 4px; margin-bottom: 4px; }
+.yard .ydecks button { padding: 3px 8px; font-size: 13px; background: #2a2220; }
+.yard .ydecks button.on { background: #8a4a1c; }
+.ygrid { display: grid; gap: 2px; width: min(270px, 80vw); background: #120e0d; padding: 3px; border-radius: 4px; }
+.ycell { aspect-ratio: 1; padding: 0; min-width: 0; background: #2b2523; border: 1px solid #3a302c; border-radius: 2px; }
+.ycell.below { background: #3d3431; opacity: 0.7; }
+.ycell img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.ystats { flex: 1; min-width: 220px; }
+#yPrev { width: 260px; max-width: 100%; height: 170px; background: radial-gradient(#2a2440, #0a0814); border-radius: 6px; display: block; }
+.ystats p { margin: 6px 0; font-size: 14px; }
+.stationRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; grid-column: 1 / -1; }
+.stationRow p { margin: 0; }
+#visitBar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 6px 12px; font-size: 15px; }
+.subTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.subTabs button { padding: 4px 10px; font-size: 13px; background: #2a2220; }
+.subTabs button.on { background: #8a4a1c; outline: 2px solid #ffb060; }
+.subTabs.main button { font-size: 14px; padding: 6px 12px; }
+.boardList { display: flex; flex-direction: column; gap: 2px; }
+.brow { display: grid; grid-template-columns: 34px 1fr auto 70px; gap: 8px; align-items: center; padding: 5px 8px; background: #241d1b; border-radius: 4px; font-size: 14px; }
+.brow.me { background: #4a2a14; outline: 1px solid #ffb060; }
+.brow .bc { color: #ffd060; font-size: 12px; } .brow .bv { text-align: right; font-weight: bold; }
+.clanHead { display: flex; gap: 10px; align-items: center; }
+.clanBadge { width: 34px; height: 34px; border-radius: 6px; border: 3px solid #1a1412; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.25); }
+.quest img.mi { width: 22px; height: 22px; vertical-align: middle; image-rendering: pixelated; }
+.sellBox { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sellBox .sellPick { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+.sellBox .tcell.on { outline: 2px solid #ffb060; }
+.sellBox input { width: 80px; }
+body.photo #hud > *:not(#toasts), body.photo #touch, body.photo .bossBar, body.photo #bossBar, body.photo #newsLine, body.photo #dashSay { visibility: hidden !important; }
+#photoBar { display: none; position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 30; background: rgba(20,14,12,0.88); border: 2px solid #8a4a1c; border-radius: 8px; padding: 8px 12px; flex-direction: column; gap: 6px; max-width: calc(100vw - 32px); }
+body.photo #photoBar { display: flex; }
+#photoBar .pRow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
+#photoBar button { padding: 4px 9px; font-size: 13px; background: #2a2220; } #photoBar button.on { background: #8a4a1c; outline: 2px solid #ffb060; }
+#photoBar button.big { font-size: 16px; padding: 8px 16px; background: #5a2614; }
+#photoFlash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
+#photoFlash.go { animation: pflash 0.5s ease-out; } @keyframes pflash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+/* Version 40: your own planet */
+.maker { background: linear-gradient(160deg, #1c1830, #1a1214); border: 2px solid #6a5a9a; border-radius: 8px; padding: 10px; }
+.maker .mkTop { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.maker .mkTop > div { flex: 1; min-width: 180px; }
+.maker #mkPrev { width: 240px; max-width: 100%; height: auto; image-rendering: pixelated; border: 2px solid #3a3050; border-radius: 6px; background: #000; }
+.maker #mkName { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; background: #0e0a10; color: #ffe8d0; border: 2px solid #6a5a9a; border-radius: 4px; margin: 4px 0; }
+.maker .mkRow { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; flex-wrap: wrap; }
+.maker .mkRow > b { min-width: 110px; font-size: 12px; color: #d8c8ff; }
+.maker .mkRow > span { display: flex; flex-wrap: wrap; gap: 4px; }
+.maker .mkRow button { padding: 3px 8px; font-size: 11px; background: #2a2236; border: 1px solid #4a3e66; }
+.maker .mkRow button.on { background: #7a5ac8; border-color: #c8b0ff; color: #fff; }
+.claimRow { border: 2px solid #c8503a; background: #2a1210; }
+.wildHead .nm { color: #c8b0ff; }
+.pilotCard { background: linear-gradient(135deg, #3a2418, #1e1614); border: 2px solid #8a6a3a; border-radius: 8px; padding: 10px; }
+.pilotCard .pcTop { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .pilotCard #pcFace { width: 48px; height: 60px; image-rendering: pixelated; background: #120c0a; border-radius: 4px; }
+.pilotCard #pcName { font-size: 18px; } .pcBadges { display: flex; gap: 5px; flex-wrap: wrap; margin-left: auto; }
+.pcB { padding: 3px 8px; border-radius: 12px; font-size: 12px; background: #5a3a1a; } .pcB.t2 { background: #5a6270; } .pcB.t3 { background: #8a6a10; color: #fff3c0; }
+.pcStats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pcStats span { background: #120c0a; border-radius: 4px; padding: 4px 8px; font-size: 12px; } .pcStats b { display: block; font-size: 16px; color: #ffd060; }
+.badge.t1.got i { background: #7a4a20; border-color: #d0904a; } .badge.t2.got i { background: #5a6270; border-color: #d8e0ea; color: #fff; } .badge.t3.got i { background: #8a6a10; border-color: #ffe060; }
+.badge.shown { outline: 2px solid #ffb060; border-radius: 4px; }
+.bshow { margin-left: 6px; } .bshow i { font-style: normal; margin-right: 2px; color: #d0904a; } .bshow i.t2 { color: #d8e0ea; } .bshow i.t3 { color: #ffe060; }
+.seasonGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
+.stier { display: grid; gap: 1px; justify-items: center; padding: 4px 2px; font-size: 11px; opacity: 0.55; } .stier b { font-size: 14px; } .stier img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: middle; }
+.stier em { font-style: normal; color: #7dff9a; min-height: 13px; } .stier.open { opacity: 1; border-color: #ffd060; } .stier.got { opacity: 0.6; border-color: #7dff9a; } .stier.big { background: #3a1e0c; }
+.jobHead { margin: 14px 0 4px; font-size: 16px; color: #ffd7b0; font-weight: 600; }
+.streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 4px 0 8px; }
+.sday { border: 1px solid #4a2416; padding: 4px 2px; text-align: center; font-size: 11px; display: grid; gap: 2px; justify-items: center; background: #1a0b08; }
+.sday b { font-size: 12px; } .sday img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: middle; }
+.sday.got { border-color: #7dff9a; opacity: 0.7; } .sday.now { border-color: #ffd060; box-shadow: 0 0 8px #ffd060; } .sday.big { background: #2a1408; }
+.jobClaim { display: block; margin: 4px auto 6px; }
 .quest { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid #4a2416; margin: 4px 0; }
 .quest .qbar { width: 90px; height: 8px; background: #1a0905; border: 1px solid #4a2416; position: relative; } .quest .qbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7dff9a; }
 .quest.done { border-color: #7dff9a; } .badge { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; padding: 4px; opacity: 0.45; } .badge.got { opacity: 1; }
@@ -377,6 +456,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
 .world .lk { font-size: 11px; color: var(--muted); }
 #tScan { right: calc(108px + env(safe-area-inset-right, 0px)); bottom: calc(196px + env(safe-area-inset-bottom, 0px)); width: 58px; height: 58px; font-size: 13px; }
 .touch #bars { top: auto; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); grid-template-columns: auto 52px auto 52px auto 52px; gap: 3px 5px; font-size: 11px; padding: 3px 7px; }
+.touch #bossBar { top: calc(96px + env(safe-area-inset-top, 0px)); width: min(300px, 40vw); padding: 3px 8px; } .touch #bossBar b { font-size: 14px; }
 .touch #waveBox { top: calc(8px + env(safe-area-inset-top, 0px)); font-size: 14px; }
 .touch #lostBox { top: calc(44px + env(safe-area-inset-top, 0px)); }
 @media (orientation: portrait) { #tScan { bottom: calc(222px + env(safe-area-inset-bottom, 0px)); } .touch #bars { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); } }
@@ -403,6 +483,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
   <button id="findBtn">Find ship (N)</button>
   <button id="mapBtnL">Map (M)</button>
   <div id="mission" class="panel hide"></div>
+  <div id="visitBar" class="panel hide"><span id="visitName">Visiting</span> <button id="visitHome">Go home</button></div>
   <div id="toasts"></div>
   <div id="hint"></div>
   <div id="chatLog" class="hide"></div>
@@ -413,6 +494,8 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
   <div id="bars" class="panel"><span>Health</span><div class="bar"><i id="hpFill"></i></div><span>Air</span><div class="bar"><i id="airFill"></i></div><span>Food</span><div class="bar"><i id="foodFill"></i></div>
     <div class="meta"><span id="daytime"></span><span id="fxTag"></span><span id="modeTag"></span><span id="coins"></span></div><div id="lvBox"><b id="lvNum">Lv 1</b><div class="xpbar"><div id="lvFill"></div></div><button id="prizeBtn" title="Prizes (R)">Prizes</button></div><div id="homeTag" class="hide"></div></div>
   <div id="waveBox" class="panel hide"></div>
+  <div id="newsLine" class="panel hide"></div>
+  <div id="bossBar" class="panel hide"><b id="bossName"></b><div class="bbar"><i id="bossFill"></i></div></div>
   <div id="lostBox" class="panel hide"></div>
   <div id="banner" class="hide"></div>
 </div>
@@ -426,7 +509,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
   <button class="tbtn" id="tScan">Scan</button>
   <button class="tbtn" id="tRover">Drive</button>
   <button class="tbtn" id="tTalk">Talk</button>
-  <div id="tmenu"><button id="tBag">Bag</button><button id="tBook">Book</button><button id="tChat">Say</button><button id="tFly">Fly</button><button id="tView">View</button><button id="tPrize">Prizes</button><button id="tShop">Shop</button><button id="tMap">Map</button><button id="tShip" class="far">Ship</button><button id="tPause">II</button></div>
+  <div id="tmenu"><button id="tBag">Bag</button><button id="tBook">Book</button><button id="tChat">Say</button><button id="tFly">Fly</button><button id="tView">View</button><button id="tPrize">Prizes</button><button id="tShop">Shop</button><button id="tMap">Map</button><button id="tPhoto">Photo</button><button id="tShip" class="far">Ship</button><button id="tPause">II</button></div>
 </div>
 
 <div id="voiceBar" class="hide"></div>
@@ -516,6 +599,7 @@ body.testbuild #tChat, body.testbuild #chatFeed { display: none !important; }
       <button id="worldBtn">Pick another world</button>
       <button id="freeBtn2">Free roam: off</button>
       <button id="raceBtn2" class="racebtn">Star Kart racing</button>
+      <button id="photoBtn">Photo mode (P)</button>
       <button id="setBtn2">Settings</button>
       <button id="fbBtn" class="hide">Give feedback</button>
     </div>

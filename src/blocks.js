@@ -430,8 +430,49 @@ def(B.SIGN, { name: 'Sign', item: 'sign', tiles: { top: 'signTop', side: 'sign',
 Object.assign(ITEMS, {
   sign: { name: 'Sign', block: B.SIGN },
   sling: { name: 'Slingshot', hold: true },
+  crate: { name: 'Lucky crate', note: 'Open it from your book (B) or the bag.' },
+  coin: { name: 'Coin' },
 });
 RECIPES.push(
   { out: 'sign', n: 2, need: { sheet: 1 }, note: 'Place it, then write a few words on it. Everyone near it can read them.' },
   { out: 'sling', n: 1, need: { sheet: 1, iron: 1 }, note: 'Hold it and Use to shoot Rock at monsters from far away. Each shot uses 1 Rock.', once: true },
+);
+
+// ---------------------------------------------------------------- Version 35: rides, locks, eggs
+Object.assign(ITEMS, {
+  saddle: { name: 'Saddle', note: 'Keep it in your bag to ride a tamed creature.' },
+  lock: { name: 'Box lock', note: 'Use it on a Storage box. Night raiders cannot open a locked box.' },
+  treat: { name: 'Pet treat' },
+  egg_mars: { name: 'Dust dragon egg', egg: 'mars' }, egg_moon: { name: 'Crater dragon egg', egg: 'moon' }, egg_europa: { name: 'Ice dragon egg', egg: 'europa' },
+  egg_proxima: { name: 'Red sun dragon egg', egg: 'proxima' }, egg_trappist1e: { name: 'Sea dragon egg', egg: 'trappist1e' }, egg_lhs1140b: { name: 'Stone dragon egg', egg: 'lhs1140b' },
+  egg_glass: { name: 'Crystal dragon egg', egg: 'glass' }, egg_tide: { name: 'Wave dragon egg', egg: 'tide' }, egg_ring: { name: 'Gold dragon egg', egg: 'ring' },
+});
+RECIPES.push(
+  { out: 'saddle', n: 1, need: { sheet: 3, rock: 4 }, note: 'Lets you ride a creature you have tamed. Use it next to the creature.', once: true },
+  { out: 'lock', n: 2, need: { sheet: 1, gold: 1 }, note: 'Use it on a Storage box to lock it. Night raiders cannot open locked boxes.' },
+);
+
+// ---------------------------------------------------------------- Version 36: old ruins under the ground
+Object.assign(B, { OLDBRICK: 160, OLDLAMP: 161, OLDSPIKE: 162, DART: 163, OLDGATE: 164, SW_SUN: 165, SW_MOON: 166, SW_STAR: 167, MARK_SUN: 168, MARK_MOON: 169, MARK_STAR: 170, OLDCHEST: 171, OLDCHEST_OPEN: 172 });
+def(B.OLDBRICK, { name: 'Old brick', tiles: { top: 'oldBrickTop', side: 'oldBrick', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDLAMP, { name: 'Old lamp', tiles: 'oldLamp', breakable: false });
+def(B.OLDSPIKE, { name: 'Old spikes', tiles: { top: 'oldSpikeTop', side: 'oldBrick', bottom: 'oldBrickTop' }, breakable: false, hurts: true });
+def(B.DART, { name: 'Dart wall', tiles: { top: 'oldBrickTop', side: 'dart', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDGATE, { name: 'Old gate', tiles: 'oldGate', breakable: false });
+def(B.SW_SUN, { name: 'Sun switch', tiles: { top: 'oldBrickTop', side: 'swSun', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.SW_MOON, { name: 'Moon switch', tiles: { top: 'oldBrickTop', side: 'swMoon', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.SW_STAR, { name: 'Star switch', tiles: { top: 'oldBrickTop', side: 'swStar', bottom: 'oldBrickTop' }, breakable: false, use: 'oldswitch' });
+def(B.MARK_SUN, { name: 'Old carving (sun)', tiles: { top: 'oldBrickTop', side: 'markSun', bottom: 'oldBrickTop' }, breakable: false });
+def(B.MARK_MOON, { name: 'Old carving (moon)', tiles: { top: 'oldBrickTop', side: 'markMoon', bottom: 'oldBrickTop' }, breakable: false });
+def(B.MARK_STAR, { name: 'Old carving (star)', tiles: { top: 'oldBrickTop', side: 'markStar', bottom: 'oldBrickTop' }, breakable: false });
+def(B.OLDCHEST, { name: 'Old chest', tiles: { top: 'chestTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false, use: 'oldchest' });
+def(B.OLDCHEST_OPEN, { name: 'Old chest (empty)', tiles: { top: 'chestOpenTop', side: 'chest', bottom: 'oldBrickTop' }, breakable: false });
+Object.assign(ITEMS, { oldkey: { name: 'Old key', rare: true } });
+
+// ---------------------------------------------------------------- Version 37: ship builder and your own space station
+Object.assign(ITEMS, {
+  stationkit: { name: 'Station kit', note: 'Your own space station high above the world. Open your ship (walk up to it) and fly up to it.' },
+});
+RECIPES.push(
+  { out: 'stationkit', n: 1, need: { sheet: 12, crystal: 4, gem: 2, fuelcell: 2 }, note: 'Builds your own space station in orbit. Fly up to it from your ship: no monsters, low gravity, a free fuel cell every day and room to build.', once: true },
 );

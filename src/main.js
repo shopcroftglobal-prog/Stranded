@@ -11,9 +11,25 @@ const LOOKS = { suit: { sand: 0, sea: 100, sun: 100, berry: 250, frost: 250, lim
   gold: { all: true }, dragon: { dragon: true }, star: { galaxy: true } }, rover: { sun: 0, sea: 150, berry: 150 } };
 import { createPets, caughtPets, PET_GIFTS } from './pets.js';
 import { createHooks } from './hooks.js';
-import { createQuests, dailyQuests, questText, questCoins, BADGES } from './quests.js';
+import { createQuests, dailyQuests, weeklyJobs, weekEndsIn, streakInfo, streakGift, questText, questCoins, BADGES } from './quests.js';
+import { createRobot, robotInfo, ROBOT_BUILD, ROBOT_LEVELS, JOBS as ROBOT_JOBS, packCap, packCount, hasRobot } from './robot.js';
+import { createCrates, CRATE_COINS } from './crates.js';
+import { createMounts } from './mounts.js';
+import { createMerchant } from './merchant.js';
+import { createRaiders } from './raiders.js';
+import { createRival } from './rival.js';
+import { createHatchery } from './hatchery.js';
+import { createRuins, decorate as decorateRuins } from './ruins.js';
+import { createEvents } from './events.js';
+import { createSeason, seasonReady, seasonTier } from './season.js';
 import { HOME_R, LEVELS, COSY_LIST, comfort, levelOf, atHome, giftReady, claimGift, updateGardens, growTime } from './home.js';
 import { World, CS, H, meshChunk, meshVolume } from './world.js';
+import { createShipyard, designBlocks } from './shipyard.js';
+import { createSocial } from './social.js';
+import { createWilds, bootWilds } from './wilds.js';
+import { createJuice } from './juice.js';
+import { createPhoto } from './photo.js';
+import { createBadges, TIER as BADGE_TIER, ICON as BADGE_ICON } from './badges2.js';
 import { hash3 } from './noise.js';
 import { TREASURES, TREASURE_BY_ID, ALL_COUNT, treasureIcon, createTreasures } from './treasures.js';
 import { FAMILY_ITEMS, BUILD_COST, BUILD_RECIPES, recipeFor } from './blocks.js';
@@ -23,7 +39,7 @@ import { B, BLOCKS, ITEMS, RECIPES, FORGE_RECIPES, PARTS, TOOL_SPEED, nameGround
 import { buildAtlas, buildCracks, blockIcon, itemIcon, flatIcon } from './textures.js';
 import { Player, EYE, PW, PH, physicsFor } from './player.js';
 import { buildSky, Cloud, Bits } from './effects.js';
-import { PLANETS, planetById, gravityWords, tempWords, starWords, distanceWords, jumpWords } from './planets.js';
+import { PLANETS, planetById, baseOf, aliasable, gravityWords, tempWords, starWords, distanceWords, jumpWords } from './planets.js';
 import { worldParams } from './looks.js';
 import { createWater } from './water.js';
 import { createSunset, createAurora, createWeather, createPrints, createDaySky, createFarHills, createDustDevils, createClouds, createPlumes, createMotes, createShootingStars } from './fx2.js';
@@ -44,7 +60,7 @@ import { createSigns } from './signs.js';
 import { createLandMap } from './landmap.js';
 import { createSling } from './sling.js';
 import { BREW_RECIPES, FX_NAMES } from './blocks.js';
-import { STARS, starOf, fuelFor, canFly, UPGRADES, ENGINE_NAMES, TANK_SIZE, ENGINE_NEED } from './starmap.js';
+import { STARS, starOf, fuelFor, canFly, UPGRADES, ENGINE_NAMES, TANK_SIZE, ENGINE_NEED, tankSize } from './starmap.js';
 import { ENEMIES, BIG } from './enemies.js';
 import { placeRig, removeRig, rigAt, accrue, accrueAll, markSeen, rigSlots, rigCount, rigList, FREE_RIGS, RIG_SLOT_COINS, RIG_MINUTES, RIG_CAP, RIG_TREASURE, FIRST_LUCKY, nextFindIn, adsLeft, adBoost, boostLeft, AD_HOURS } from './rigs.js';
 loadProfile();
@@ -182,6 +198,8 @@ const freshState = () => ({
 });
 let state = freshState();
 let team = null;   // { code, world } when playing a world together
+let station = null;    // { over: world id } while you are up in your space station
+let visiting = null;   // { back, name } while you look around someone's base
 let inCamp = false, friends = null, chat = null, quests = null, pets = null, hooks = null, treasures = null;
 let world, player;
 let playing = false, paused = false;
@@ -190,7 +208,7 @@ let shipMesh = null, launchT = -1, gameIsOver = false;
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function writeSave() {
   saveProfile();
-  if (!world || launchT >= 0 || gameIsOver) return;
+  if (!world || launchT >= 0 || gameIsOver || visiting) return;
   const data = {
     v: 1, state: { ...state, fixed: { ...state.fixed, launch: false } },
     pos: player.pos, yaw: player.yaw, pitch: player.pitch, edits: world.serializeEdits(),
@@ -200,6 +218,7 @@ function writeSave() {
 
 // Repaint blocks, sky and light for a world
 function applyLook(id) {
+  station = null;
   look = worldParams(id);
   SAVE_KEY = saveKey(id);
   try { localStorage.setItem(LAST_KEY, id); } catch (e) { }
@@ -232,9 +251,11 @@ function applyLook(id) {
 
 function setupWorld(save, arriving = false) {
   if (world) for (const c of world.chunks.values()) if (c.mesh) { scene.remove(c.mesh); c.mesh.geometry.dispose(); }
-  world = new World(look, inCamp ? 777 : undefined);
-  if (!inCamp) world.decorate = decorateVillages;
+  world = new World(look, inCamp ? 777 : look.planet.seed);
+  if (station) world.decorate = decorateStation;
+  else if (!inCamp) world.decorate = (w, cx, cz, put) => { decorateVillages(w, cx, cz, put); decorateRuins(w, cx, cz, put); };
   if (typeof vill !== 'undefined') { vill.clear(); herd.clear(); signs.clear(); sling.clear(); }
+  if (typeof robot !== 'undefined') { robot.reset(); for (const f of resetHooks) f(); }
   if (inCamp || team) { const set0 = world.set.bind(world); world.set = (x, y, z, id, rec = true) => { set0(x, y, z, id, rec); if (rec && friends) friends.blockChanged(x, y, z, id); }; }
   state = save ? Object.assign(freshState(), save.state) : freshState();
   homeLv = 0; homeT = 0;
@@ -247,11 +268,12 @@ function setupWorld(save, arriving = false) {
   if (inCamp && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; campKit(); }
   if (profile.testAll && !state.won && !inCamp) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
   if (arriving && !save) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; }
-  profile.visited[look.planet.id] = true; saveProfile();
-  const struct = shipBlocks(state.fixed);
+  if (!station && !visiting) { profile.visited[look.planet.id] = true; saveProfile(); }
+  const struct = shipNow(state.fixed);
   if (!state.arrived) for (const [x, z] of DEBRIS) struct.set(`${x},${world.column(x, z).h + 1},${z}`, B.METAL);
   for (const [k, id] of struct) world.structure.set(k, id);
   if (save && save.edits) world.loadEdits(save.edits);
+  if (G && G.wilds && !station && !visiting && !inCamp && !team) G.wilds.onSetup(save);
   player = new Player(world);
   player.phys = physicsFor(look.gravity);
   if (save && save.pos) { Object.assign(player.pos, save.pos); player.yaw = save.yaw; player.pitch = save.pitch; }
@@ -271,6 +293,7 @@ const pebbleGeo = new THREE.IcosahedronGeometry(0.5, 0);
 const pebbleMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 const PEBBLE_ON = new Set([B.REDDIRT, B.DUST, B.DARKSAND, B.TANROCK, B.PALECLAY, B.BLACKROCK, B.SAND, B.TRACKS, B.FROST, B.ICE, B.SALT, B.STONE]);
 const PEBBLE_COLS = { glass: [0x8a94c8, 0x3a3a6a, 0xb8a0ff], tide: [0x9aa8b0, 0x5e6c74, 0xe8e0d0], ring: [0x8a6a3a, 0xc8b8a0, 0x5a4028], mars: [0x5a4640, 0x7a6e68, 0x3a3236, 0x8a5a40, 0x9a8a80], moon: [0x8a8884, 0x5e5c5a, 0xb0aca4], europa: [0x8e7a6a, 0xb8b0a8, 0x6a5a50], proxima: [0x3a2a2a, 0x5a4440, 0x7a6a60], trappist1e: [0x5a5c56, 0x7a7c74, 0x8f9089], lhs1140b: [0x6a727c, 0x8d9298, 0xa8adb3] };
+aliasable(PEBBLE_COLS);
 const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _pv = new THREE.Vector3(), _ps = new THREE.Vector3(), _pc = new THREE.Color();
 function makePebbles(c) {
   const cols = PEBBLE_COLS[look.planet.id] || PEBBLE_COLS.mars, spots = [];
@@ -540,6 +563,17 @@ function renderGoal() {
     const made = !ok && has(p.id) > 0;
     return `<li class="${ok ? 'done' : ''}">${ok ? '✔' : made ? '◆' : '○'} ${p.name}${made ? ' (ready to fit)' : ''}</li>`;
   }).join('');
+  if (visiting) {
+    $('goal').innerHTML = `<h3></h3><ul><li>On ${planetById(look.planet.id).name}</li><li>Just looking: nothing can be dug or built here</li></ul><div class="tip">Walk around for ideas. Press Go home at the top when you are done.</div>`;
+    $('goal').querySelector('h3').textContent = `${visiting.name} base`;
+    return;
+  }
+  if (station) {
+    $('goal').innerHTML = `<h3>Your space station</h3><ul><li>High above ${planetById(station.over).name}</li><li>No monsters, low gravity</li></ul><div class="tip">Build out from the deck as far as you like. Open your ship for a free fuel cell every day, the Ship builder, or to fly back down.</div>`;
+    return;
+  }
+  const wg = state.won && G.wilds ? G.wilds.goal() : null;
+  if (wg) { $('goal').innerHTML = `<h3></h3><ul>${wg.lines.map(l => `<li>${l}</li>`).join('')}</ul><div class="tip">${wg.tip}</div>`; $('goal').querySelector('h3').textContent = wg.title; return; }
   if (state.won) {
     const id = look.planet.id, done = wavesOn(id), st = stageOf(Math.min(LAST_WAVE, done + 1));
     $('goal').innerHTML = `<h3>${look.planet.name}: wave ${done} of ${LAST_WAVE}</h3><ul><li>Stage: ${st.name} (waves ${st.from} to ${st.to})</li><li>Weapon: ${adv.weapon().name}</li></ul><div class="tip">${says(nextTip())}</div>`;
@@ -556,6 +590,7 @@ function make(r) {
   for (const [k, n] of Object.entries(r.need)) take(k, n);
   if (r.out === 'scanner') profile.scanner = Math.max(1, profile.scanner);
   else if (r.out === 'rover') { profile.rover = true; saveProfile(); document.body.classList.add('hasrover'); }
+  else if (r.out === 'stationkit') { profile.station = { made: Date.now(), over: look.planet.id }; saveProfile(); G.track('build', 20); setTimeout(() => banner('Your space station is ready!', 'Walk up to your ship and pick "Fly up to your station". No monsters up there, low gravity, a free fuel cell every day and lots of room to build.'), 300); }
   else give(r.out, r.n, true);
   toast(`Made ${r.n > 1 ? r.n + ' × ' : ''}${ITEMS[r.out].name}${r.out === 'scanner' ? says('. Press Q to scan.') : r.out === 'rover' ? says('. Press V to drive it.') : ''}`);
   sfx.craft(); renderBag(); renderGoal(); writeSave();
@@ -602,6 +637,7 @@ function renderBag() {
     if (r.after === 'won' && !state.won) continue;
     if (r.out === 'scanner' && profile.scanner) continue;
     if (r.out === 'rover' && profile.rover) continue;
+    if (r.out === 'stationkit' && (profile.station || !state.won)) continue;
     if (r.once && ITEMS[r.out].hold && has(r.out)) continue;
     if (!state.won && ['forge', 'box', 'bed', 'airmaker'].includes(r.out) && !canMake(r)) continue;
     const row = document.createElement('div');
@@ -629,8 +665,9 @@ function drink(item) {
 function updateFx(dt) {
   const fx = state.fx || {};
   if (!panelOpen()) for (const k in fx) { if (fx[k] > 0) { fx[k] -= dt; if (fx[k] <= 0) { delete fx[k]; toast(`${FX_NAMES[k]} wore off.`); } } }
-  player.speedMul = fx.speed > 0 ? 1.5 : 1;
-  player.jumpMul = fx.jump > 0 ? 1.45 : 1;
+  const ride = G.mounts && G.mounts.riding ? G.mounts.ride() : null;
+  player.speedMul = (fx.speed > 0 ? 1.5 : 1) * (ride ? ride.speed : 1);
+  player.jumpMul = (fx.jump > 0 ? 1.45 : 1) * (ride ? ride.jump : 1);
   if (fx.night > 0) { amb.intensity = Math.max(amb.intensity, 1.3); nightCover.material.opacity *= 0.25; }
 }
 function renderBrew() {
@@ -646,6 +683,17 @@ function renderBrew() {
   }
 }
 // ---------------- ship ----------------
+// the ship standing by the landing spot: your own design once it is built and the old ship is fixed
+function shipNow(fixed) {
+  const base = shipBlocks(fixed), d = G.shipyard ? G.shipyard.D() : null;
+  if (station) for (const [k, id] of base) if (id === B.BEACON) base.set(k, B.AIR);    // no waves up in the station
+  if (!d || !d.built || !PARTS.every(p => fixed[p.id])) return base;
+  const m = new Map();
+  for (const [k, id] of base) m.set(k, id === B.BEACON && !station ? id : B.AIR);
+  if (d.old) for (const k of designBlocks(d.old, 0, SHIP_BASE, 0).keys()) m.set(k, B.AIR);
+  for (const [k, id] of designBlocks(d.built.cells, 0, SHIP_BASE, 0)) m.set(k, fixed.launch || id !== B.ENGINE_ON ? id : B.ENGINE);
+  return m;
+}
 function nearShip() { return camera.position.distanceTo(SHIP_CENTER) < 9; }
 function renderShip() {
   const box = $('parts'); box.innerHTML = '';
@@ -664,12 +712,24 @@ function renderShip() {
   $('launchBtn').classList.toggle('hide', !allFixed);
   $('launchBtn').textContent = state.won ? 'Open the star map' : 'Take off';
   $('shipSub').textContent = state.won ? 'Your ship is ready to fly. Pick a world on the star map.' : 'Make each part in your bag (E), then fit it here.';
+  if (state.won) {
+    const row = document.createElement('div'); row.className = 'stationRow';
+    const btn = (t, fn, dis) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!dis; b.onclick = fn; row.appendChild(b); };
+    if (station) {
+      btn(`Fly back down to ${planetById(station.over).name}`, () => leaveStation());
+      const today = new Date().toDateString(), got = profile.station.fuelDay === today;
+      btn(got ? 'Free fuel cell: come back tomorrow' : 'Take today\'s free fuel cell', () => { profile.station.fuelDay = today; give('fuelcell', 1, true); saveProfile(); sfx.coin(); toast('+1 Fuel cell from your station.'); renderShip(); writeSave(); }, got);
+    } else if (profile.station) btn('Fly up to your station', () => enterStation(), team || inCamp);
+    else row.innerHTML = '<p class="sub">Make a Station kit in your bag (E) to get your own space station high above the world.</p>';
+    btn('Ship builder', () => { closePanels(false); bookWorld = '_yard'; openPanel('bookPanel'); });
+    box.appendChild(row);
+  }
 }
 function install(id) {
   if (!has(id)) return;
   take(id, 1);
   state.fixed[id] = true;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   sfx.install();
   toast(`${ITEMS[id].name} fitted!`);
   if (team) friends.setInfo('ship', { [id]: true });
@@ -679,8 +739,9 @@ function install(id) {
 function launch() {
   closePanels(false);
   state.fixed.launch = true;
-  const blocks = shipBlocks(state.fixed);
-  for (const [k, id] of blocks) if (id === B.BEACON) blocks.delete(k);
+  const blocks = shipNow(state.fixed);
+  for (const [k, id] of blocks) if (id === B.BEACON || id === B.AIR) blocks.delete(k);
+  const gone = new Map(); for (const k of blocks.keys()) gone.set(k, B.AIR);
   let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
   for (const k of blocks.keys()) { const v = k.split(',').map(Number); for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], v[a]); mx[a] = Math.max(mx[a], v[a]); } }
   const get = (x, y, z) => blocks.get(`${x + mn[0]},${y + mn[1]},${z + mn[2]}`) || 0;
@@ -690,7 +751,6 @@ function launch() {
   shipMesh.castShadow = true;
   shipMesh.userData.base = mn[1];
   scene.add(shipMesh);
-  const gone = new Map(); for (const k of blocks.keys()) gone.set(k, B.AIR);
   world.setStructure(gone);
   launchT = 0;
   sfx.launch();
@@ -701,7 +761,7 @@ function landAgain() {
   launchT = -1; travelTo = null;
   if (shipMesh) { scene.remove(shipMesh); shipMesh.geometry.dispose(); shipMesh = null; }
   state.fixed.launch = false;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   renderGoal(); writeSave();
   resume();
 }
@@ -710,16 +770,17 @@ function landAgain() {
 const nightCover = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }));
 nightCover.renderOrder = -9; scene.add(nightCover);
 let shakeAmt = 0;
+const extraPanels = [];    // panels that new modules add (joined to the list below)
 const G = {
   THREE, scene, camera, sfx, Cloud, bits, flames, smoke, sun, hemi, amb, nightCover,
   get world() { return world; }, get player() { return player; }, get state() { return state; }, get look() { return look; }, get sky() { return sky; },
   shipCenter: SHIP_CENTER, saveKey: () => SAVE_KEY, give, take, has, toast: (t) => toast(says(t)), renderHotbar, writeSave,
   nearShip: () => nearShip(), covered: () => covered(), active: () => playing && !panelOpen() && launchT < 0,
-  openPanel: (id) => openPanel(id), closePanels: () => closePanels(), shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
+  openPanel: (id) => openPanel(id), closePanels: () => closePanels(), shake: (a) => { if (settings.feel && settings.feel.shake === false) return; shakeAmt = Math.max(shakeAmt, a); },
   swingArm: () => { swingT = 0.3; },
   godMode: params.has('god'), easy: params.has('easy'),
   banner, showFall, waveReward,
-  calm: () => profile.free || inCamp || creative(),
+  calm: () => profile.free || inCamp || creative() || !!station || !!visiting,
   diff, running: () => keys.has('ShiftLeft') || keys.has('ShiftRight') || (TOUCH && tch.move && Math.hypot(tch.jx, tch.jy) > 0.92),
   hardcore, creative, gameOver: (why) => gameOver(why), note: (thing) => note(look.planet.id, thing), homeLv: () => homeLv, maxHp: () => MAX_HP,
   heal: (n) => adv.heal(n), icon: (k) => icon(k),
@@ -728,7 +789,9 @@ const G = {
   coins: () => profile.coins, fxOn: (k) => !!(state.fx && state.fx[k] > 0),
   hearts: (x, y, z) => bits.burst(x - 0.5, y - 0.5, z - 0.5, [new THREE.Color(0xff6a9a), new THREE.Color(0xffb0cc)]),
   touch: TOUCH, splash: (x, y, z) => bits.burst(x - 0.5, y - 0.3, z - 0.5, [new THREE.Color(0x9ad8f0), new THREE.Color(0xffffff)]),
-  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  track: (ev, n) => { if (creative()) return; if (quests) quests.track(ev, n); if (G.season) G.season.track(ev, n); if (G.social) G.social.track(ev, n); if (G.badges) G.badges.track(ev); if (hooks) hooks.addXP(ev, n); if (ev === 'dragon') unlockSuit('dragon', 'You beat a dragon!'); },
+  addPanel: (id) => { extraPanels.push(id); }, robotOwnsBuddy: true,
+  onKill: (e) => { for (const f of killHooks) f(e); },
   home: () => ({ at: !!state.flag && atHome(state, player.pos), lv: homeLv, flag: state.flag, inside: (x, z) => !!state.flag && Math.abs(x - state.flag.x - 0.5) <= HOME_R + 0.5 && Math.abs(z - state.flag.z - 0.5) <= HOME_R + 0.5 }),
 };
 let homeLv = 0;
@@ -741,6 +804,264 @@ const herd = createHerd(G);
 const signs = createSigns(G);
 const land = createLandMap(G);
 const sling = createSling(G, adv);
+const killHooks = [];
+const frameHooks = [];
+const startHooks = [];     // things to do when you start playing     // more things to update every frame while you play
+const extraTabs = [];      // more pages in the book: { id, label(), render(sum, list) }
+const robot = createRobot(G, adv);
+const useHooks = [];       // Use (right click) on new things: return true when handled
+const hintHooks = [];      // words under the crosshair for new things you stand next to
+const statusHooks = [];    // one line of news under the bars (merchant ship, cargo race...)
+const resetHooks = [];     // clear things when you change worlds
+G.renderBook = () => renderBook();
+const mounts = createMounts(G, adv), merchant = createMerchant(G, adv), raiders = createRaiders(G, adv), rival = createRival(G, adv), hatchery = createHatchery(G, adv);
+G.onDragon = (w) => hatchery.onDragon(w); G.mounts = mounts;
+killHooks.push((e) => raiders.onKill(e));
+frameHooks.push((dt) => { if (inCamp || team || station || visiting) return; mounts.update(dt); merchant.update(dt); raiders.update(dt); rival.update(dt); });
+frameHooks.push((dt) => { if (!inCamp && !station && !visiting) hatchery.update(dt); });
+useHooks.push(() => mounts.use(), () => merchant.use());
+hintHooks.push(() => merchant.hint(), () => mounts.hint());
+statusHooks.push(() => rival.status(), () => merchant.status());
+resetHooks.push(() => { mounts.clear(); merchant.reset(); raiders.reset(); rival.reset(); });
+const ruins = createRuins(G, adv), events = createEvents(G, adv), season = createSeason(G);
+G.points = (n) => season.add(n); G.season = season;
+G.airMul = () => events.airMul();
+const blockUseHooks = [(hit) => ruins.useBlock(hit)];
+frameHooks.push((dt) => { if (inCamp || team || station || visiting) return; ruins.update(dt); events.update(dt); });
+statusHooks.push(() => events.status(), () => ruins.status());
+resetHooks.push(() => events.reset());
+// ---- Version 37: ship builder and your own space station
+G.mat = mat; G.inStation = () => !!station; G.bagItems = () => state.order.filter(k => has(k) > 0);
+G.meshBlocks = (blocks) => {
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const k of blocks.keys()) { const v = k.split(',').map(Number); for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], v[a]); mx[a] = Math.max(mx[a], v[a]); } }
+  const geo = meshVolume((x, y, z) => blocks.get(`${x + mn[0]},${y + mn[1]},${z + mn[2]}`) || 0, mx[0] - mn[0] + 1, mx[1] - mn[1] + 1, mx[2] - mn[2] + 1, false);
+  return { geo, cx: (mx[0] - mn[0] + 1) / 2, cy: (mx[1] - mn[1] + 1) / 2, cz: (mx[2] - mn[2] + 1) / 2 };
+};
+G.refreshShip = () => { if (world && state && launchT < 0) world.setStructure(shipNow(state.fixed)); };
+const shipyard = createShipyard(G); G.shipyard = shipyard;
+// your own space station: a flat deck high above the world, with your ship docked on it
+const ST_Y = SHIP_BASE - 1;
+function decorateStation(w, cx, cz, put) {
+  if (cx < -2 || cx > 2 || cz < -2 || cz > 2) return;
+  for (let x = -12; x <= 16; x++) for (let z = -10; z <= 14; z++) {
+    const edge = x === -12 || x === 16 || z === -10 || z === 14;
+    put(x, ST_Y, z, (x + z) % 6 === 0 && !edge ? B.SHIPDARK : B.METAL);
+    put(x, ST_Y - 1, z, B.SHIPDARK);
+    if (edge) put(x, ST_Y + 1, z, (x + z) % 4 === 0 ? B.LAMP : B.SHIPDARK);
+  }
+  for (const [x, z] of [[-12, -10], [16, -10], [-12, 14], [16, 14]]) for (let y = 1; y <= 4; y++) put(x, ST_Y + y, z, y === 4 ? B.LAMP : B.METAL);
+  for (let y = 1; y <= 3; y++) put(13, ST_Y + y, 11, y === 3 ? B.GLASS_ON : B.TANK);      // the fuel tower
+}
+const PLANET_COLS = { mars: 0xb5532e, moon: 0x9a9a96, europa: 0xd8cdb8, proxima: 0x8a3a2a, trappist1e: 0x3a6a8a, lhs1140b: 0x6a7a8a, glass: 0x8a7ad8, tide: 0x2a6aa8, ring: 0xc8a060 };
+aliasable(PLANET_COLS);
+const planetBelow = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 900; i++) { const v = 150 + Math.floor(Math.random() * 105); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(Math.random() * 256, Math.random() * 128, 2 + Math.random() * 10, 1 + Math.random() * 5); }
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.MeshLambertMaterial({ map: tex, fog: false }));
+  m.renderOrder = -5; return m;
+})();
+function takeBag() { const c = { inv: state.inv, order: state.order, hotbar: state.hotbar, sel: state.sel }; state.inv = {}; state.order = []; state.hotbar = Array(9).fill(null); return c; }
+function putBag(carry) {
+  for (const k of carry.order) if (carry.inv[k]) { state.inv[k] = (state.inv[k] || 0) + carry.inv[k]; if (!state.order.includes(k)) state.order.push(k); }
+  carry.hotbar.forEach((k, i) => { if (k && !state.hotbar.includes(k)) { const j = state.hotbar[i] ? state.hotbar.indexOf(null) : i; if (j >= 0) state.hotbar[j] = k; } });
+}
+function enterStation(quick) {
+  if (!profile.station || station || inCamp || team) return;
+  const over = look.planet.id, carry = takeBag();
+  writeSave();
+  closePanels(false);
+  $('travelText').innerHTML = `Flying up to <b>your space station</b><br><span class="sub">high above ${look.planet.name}</span>`;
+  if (!quick) openPanel('travel');
+  const go = () => {
+    applyLook('moon');                     // space looks: black sky, stars, no air
+    try { localStorage.setItem(LAST_KEY, over); } catch (e) { }
+    station = { over };
+    look = { ...look, gravity: 0.3, terrain: { ...look.terrain, void: true, liquid: false, lava: false, sea: 0 } };
+    SAVE_KEY = saveKey('station');
+    if (water) water.setLevel(null); if (lavaSea) lavaSea.setLevel(null);
+    const save = loadSave();
+    setupWorld(save, true);
+    putBag(carry);
+    if (!save) { Object.assign(player.pos, { x: -8.5, y: SHIP_BASE, z: 10.5 }); player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); }
+    const p = planetById(over);
+    planetBelow.material.color.set(PLANET_COLS[over] || 0x888888); planetBelow.position.set(0, -560, 0); scene.add(planetBelow);
+    document.title = `Stranded: your station above ${p.name}`; $('worldName').textContent = `Station above ${p.name}`; $('worldTemp').textContent = 'No monsters';
+    renderHotbar(); renderGoal(); updateChunks(200); writeSave();
+    closePanels(); sfx.install();
+    banner('Your space station', `High above ${p.name}. No monsters and low gravity. Build as far out as you like. Take a free fuel cell every day at your ship.`);
+    G.track('ride');
+  };
+  if (quick) go(); else setTimeout(go, 1800);
+}
+function leaveStation(quick) {
+  if (!station) return;
+  const over = station.over, carry = takeBag();
+  writeSave();
+  closePanels(false);
+  $('travelText').innerHTML = `Flying back down to <b>${planetById(over).name}</b>`;
+  if (!quick) openPanel('travel');
+  const go = () => {
+    scene.remove(planetBelow);
+    applyLook(over);
+    setupWorld(loadSave(), true);
+    putBag(carry);
+    Object.assign(player.pos, { x: -6.5, y: world.surfaceY(-7, 6) + 1, z: 6.5 });
+    player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); player.pitch = -0.1;
+    renderHotbar(); renderGoal(); updateChunks(200); writeSave();
+    closePanels(); sfx.install();
+  };
+  if (quick) go(); else setTimeout(go, 1800);
+}
+frameHooks.push(() => {
+  if (!station) return;
+  scene.background.set(0x02030a); nightCover.material.opacity = 0;
+  planetBelow.position.x = camera.position.x; planetBelow.position.z = camera.position.z; planetBelow.rotation.y += 0.00005;
+  if (player.pos.y < SHIP_BASE - 25) { Object.assign(player.pos, { x: -8.5, y: SHIP_BASE + 1, z: 10.5 }); if (player.vel) player.vel.y = 0; toast('You drifted off the station. Your suit pulled you back.'); }
+});
+G.enterStation = enterStation; G.leaveStation = leaveStation; G.station = () => station || visiting;
+// ---- Version 38: playing with others (leaderboards, clans, market, base visits, raids)
+G.adv = adv; G.hasRobot = () => hasRobot();
+G.myStats = () => { let waves = 0, dragons = 0; for (const p of PLANETS) { const w = wavesOn(p.id); waves += w; if (w >= LAST_WAVE) dragons++; } return { waves, dragons, season: (profile.season && profile.season.pts) || 0, coins: profile.coins }; };
+G.worldName = (id) => (isPlanet(id) ? planetById(id).name : 'a world');
+G.calmPlace = () => !!(inCamp || station || visiting || creative() || race.active);
+G.team = () => (team ? { code: team.code, size: Math.max(1, friends.team().length) } : null);
+G.sendTeam = (id, d) => friends.setInfo(id, d);
+G.baseSnapshot = () => {
+  const f = state.flag; if (!f) return null;
+  const R = HOME_R + 4, out = [];
+  for (const [k, m] of world.edits) {
+    const [cx, cz] = k.split(',').map(Number);
+    if (cx * CS + CS < f.x - R || cx * CS > f.x + R || cz * CS + CS < f.z - R || cz * CS > f.z + R) continue;
+    for (const [i, id] of m) {
+      const x = cx * CS + (i % CS), z = cz * CS + (Math.floor(i / CS) % CS), y = Math.floor(i / (CS * CS));
+      if (Math.abs(x - f.x) <= R && Math.abs(z - f.z) <= R && out.length < 24000) out.push(x, y, z, id);
+    }
+  }
+  return { world: look.planet.id, fx: f.x, fz: f.z, blocks: out, count: out.length / 4 };
+};
+G.sampleBase = () => ({ world: 'mars', fx: -40, fz: 34, sample: true, name: 'Dash' });
+function dashCamp(fx, fz) {
+  let y0 = 0; for (let x = fx - 6; x <= fx + 6; x++) for (let z = fz - 6; z <= fz + 6; z++) y0 = Math.max(y0, world.surfaceY(x, z));
+  const put = (x, y, z, id) => world.set(x, y, z, id, false);
+  for (let x = fx - 6; x <= fx + 6; x++) for (let z = fz - 6; z <= fz + 11; z++) {
+    for (let y = world.surfaceY(x, z) + 1; y <= y0; y++) put(x, y, z, B.ROCK);
+    put(x, y0, z, Math.abs(x - fx) <= 4 && Math.abs(z - fz) <= 4 ? B.METAL : B.ROCK);
+    for (let y = y0 + 1; y <= y0 + 7; y++) put(x, y, z, B.AIR);
+  }
+  for (let x = fx - 4; x <= fx + 4; x++) for (let z = fz - 4; z <= fz + 4; z++) {
+    const edge = Math.abs(x - fx) === 4 || Math.abs(z - fz) === 4;
+    for (let y = y0 + 1; y <= y0 + 4; y++) if (edge) put(x, y, z, y === y0 + 2 && (x === fx || z === fz) ? B.WINDOW : (Math.abs(x - fx) === 4 && Math.abs(z - fz) === 4 ? B.CASTLE : B.BRICK));
+    put(x, y0 + 5, z, edge ? B.SHIPDARK : B.METAL);
+  }
+  put(fx, y0 + 1, fz + 4, B.DOOR); put(fx, y0 + 2, fz + 4, B.AIR);
+  put(fx - 3, y0 + 1, fz - 3, B.BED); put(fx + 3, y0 + 1, fz - 3, B.BOX); put(fx + 3, y0 + 1, fz + 3, B.FORGE); put(fx - 3, y0 + 1, fz + 3, B.TROPHY);
+  put(fx, y0 + 4, fz, B.LAMP); put(fx + 6, y0 + 1, fz + 6, B.FLAG);
+  for (const [x, z] of [[fx - 6, fz + 5], [fx - 5, fz + 6], [fx + 5, fz - 6]]) put(x, y0 + 1, z, B.GARDEN_RIPE);
+  return y0;
+}
+function visitBase(b) {
+  if (station || inCamp || team || visiting || race.active) { toast('Go back to your own world first.'); return; }
+  if (!isPlanet(b.world)) return;
+  const back = look.planet.id;
+  writeSave(); closePanels(false);
+  applyLook(b.world);
+  try { localStorage.setItem(LAST_KEY, back); } catch (e) { }
+  visiting = { back, name: b.sample ? "Dash's" : b.name === 'You' ? 'Your' : `${b.name || 'A pilot'}'s` };
+  SAVE_KEY = 'stranded-visit';
+  setupWorld(null, true);
+  let y0;
+  if (b.sample) y0 = dashCamp(b.fx, b.fz);
+  else { const a = b.blocks || []; for (let i = 0; i + 3 < a.length; i += 4) world.set(a[i], a[i + 1], a[i + 2], a[i + 3], false); }
+  const sx = b.fx - 2, sz = b.fz + 9;
+  Object.assign(player.pos, { x: sx + 0.5, y: (y0 || world.surfaceY(sx, sz)) + 1.2, z: sz + 0.5 });
+  if (!y0) player.pos.y = world.surfaceY(sx, sz) + 1;
+  player.yaw = Math.atan2(-(b.fx - player.pos.x), -(b.fz - player.pos.z)); player.pitch = -0.15;
+  $('visitBar').classList.remove('hide'); $('visitName').textContent = `Visiting ${visiting.name} base`;
+  updateChunks(200); renderHotbar(); renderGoal(); resume();
+  G.badge('visit');
+  banner(`${visiting.name} base`, 'Just looking: nothing can be dug or built here. Press Go home at the top when you are done.');
+}
+function endVisit() { visiting = null; $('visitBar').classList.add('hide'); }
+function leaveVisit() {
+  if (!visiting) return;
+  const back = visiting.back;
+  endVisit();
+  applyLook(back); setupWorld(loadSave());
+  updateChunks(200); renderHotbar(); renderGoal(); resume();
+}
+$('visitHome').onclick = () => leaveVisit();
+G.visitBase = visitBase;
+// ---- Version 39: game feel, more badges and the pilot card, photo mode
+G.feel = (k) => !(settings.feel && settings.feel[k] === false);
+G.canvas = canvas;
+G.badge = (id) => (quests ? quests.badge(id) : false);
+G.seasonTier = () => seasonTier();
+G.pilotName = () => (profile.pilotName || 'Pilot');
+G.suitPicture = () => suitThumb(profile.suit || 'sand');
+G.placeName = () => (visiting ? `${visiting.name} base` : station ? 'Space station' : inCamp ? "Friends' camp" : look.planet.name);
+G.canPhoto = () => playing && launchT < 0 && !race.active && !gameIsOver;
+G.showPilot = (v) => { photoBody = v; };
+G.onPhoto = () => G.badge('photo');
+G.badgeName = (id) => { const b = BADGES.find(x => x.id === id); return b ? b.name : ''; };
+G.badgeTier = (id) => BADGE_TIER[id] || 1;
+G.badgeIcon = (id) => BADGE_ICON[BADGE_TIER[id] || 1];
+const juice = createJuice(G); G.juice = juice;
+const photo = createPhoto(G); G.photo = photo; G.photoOn = () => photo.on;
+const badges = createBadges(G); G.badges = badges;
+G.onHurt = (d, why) => juice.onHurt(d, why);
+killHooks.push((e) => juice.onKill(e), (e) => badges.onKill(e));
+frameHooks.push((dt) => { juice.update(dt); badges.update(dt); });
+resetHooks.push(() => juice.reset());
+const social = createSocial(G); G.social = social;
+killHooks.push((e) => social.onKill(e));
+frameHooks.push((dt) => social.update(dt));
+resetHooks.push(() => social.reset());
+const wilds = createWilds(G); G.wilds = wilds;
+killHooks.push((e) => wilds.onKill(e));
+frameHooks.push((dt) => wilds.update(dt));
+resetHooks.push(() => wilds.reset());
+statusHooks.push(() => wilds.status());
+extraTabs.push({ id: '_wild', label: () => (wilds.open() ? 'Planets' : 'Wild space'), render: (sum, L) => wilds.render(sum, L), show: () => state.won && !inCamp && !team });
+G.canFly = (a, b) => canFly(a, b, has);
+G.openBook = (tab) => { closePanels(false); bookWorld = tab; openPanel('bookPanel'); };
+G.dashCamp = (x, z) => dashCamp(x, z);
+// see a planet again after its look changed (the planet maker); light = only its owner changed
+G.relandHere = (light) => {
+  if (station || visiting || inCamp || team) return;
+  if (light) { look.planet = planetById(look.planet.id); renderGoal(); return; }
+  writeSave(); applyLook(look.planet.id); setupWorld(loadSave()); updateChunks(200);
+  // the ground changed shape: stand on top of it again, next to the ship
+  Object.assign(player.pos, { x: -6.5, y: world.surfaceY(-7, 6) + 1, z: 6.5 });
+  player.yaw = Math.atan2(-(SHIP_CENTER.x - player.pos.x), -(SHIP_CENTER.z - player.pos.z)); player.pitch = -0.05;
+  renderGoal(); renderStatus(); writeSave();
+};
+extraTabs.push({ id: '_social', label: () => 'Friends', render: (sum, L) => social.render(sum, L), show: () => state.won || inCamp || team });
+extraTabs.push({ id: '_yard', label: () => 'Ship builder', render: (sum, L) => shipyard.render(sum, L), show: () => state.won });
+extraTabs.push({ id: '_season', label: () => { const n = seasonReady(); return `Season${n ? ` (${n}!)` : ''}`; }, render: (sum, L) => season.render(sum, L) });
+extraTabs.push({ id: '_dragons', label: () => 'Dragons', render: (sum, L) => hatchery.render(sum, L) });
+extraTabs.push({ id: '_robot', label: () => hasRobot() ? `Buddy${packCount() ? ` (${packCount()})` : ''}` : 'Buddy', render: renderRobot });
+function needWords(need, coins) { return [...Object.entries(need).map(([k, n]) => `<span class="${has(k) >= n ? '' : 'need'}">${n} ${ITEMS[k].name}</span>`), coins ? `<span class="${profile.coins >= coins ? '' : 'need'}">${coins} coins</span>` : ''].filter(Boolean).join(', '); }
+const canPay = (need, coins) => Object.entries(need).every(([k, n]) => has(k) >= n) && profile.coins >= (coins || 0);
+function renderRobot(sum, L) {
+  const add = (html, btn, fn, dis) => { const row = document.createElement('div'); row.className = 'quest'; row.innerHTML = `<div>${html}</div><div></div>`; if (btn) { const b = document.createElement('button'); b.textContent = btn; b.disabled = !!dis; b.onclick = () => { fn(); renderBook(); }; row.appendChild(b); } L.appendChild(row); };
+  if (!hasRobot()) {
+    sum.textContent = 'Buddy is a little helper robot. It digs ore for you, carries what it digs, and guards your home. Build it here, or win wave 20 on any world and it joins you for free.';
+    add(`<b>Build Buddy</b><br><small class="sub">Needs ${needWords(ROBOT_BUILD.need, ROBOT_BUILD.coins)}</small>`, 'Build', () => { if (robot.build()) renderStatus(); }, !canPay(ROBOT_BUILD.need, ROBOT_BUILD.coins));
+    return;
+  }
+  const r = robotInfo(), lvl = ROBOT_LEVELS[r.lv], nx = ROBOT_LEVELS[r.lv + 1];
+  sum.textContent = `${lvl.name} (level ${r.lv} of 5). ${lvl.note} Pick a job for Buddy below.`;
+  for (const [k, j] of Object.entries(ROBOT_JOBS)) add(`<b>${j.name}</b>${r.job === k ? ' ✓' : ''}<br><small class="sub">${j.note}</small>`, r.job === k ? 'On' : 'Pick', () => robot.setJob(k), r.job === k);
+  const pk = Object.entries(r.pack).filter(([, n]) => n > 0);
+  add(`<b>Buddy's pack</b> ${packCount()} of ${packCap()}<br><small class="sub">${pk.length ? pk.map(([k, n]) => `<img src="${icon(k)}" style="width:18px;vertical-align:middle;image-rendering:pixelated" alt=""> ${n} ${ITEMS[k].name}`).join(', ') : 'Empty. Set Buddy to Dig and it fills up.'}</small>`, 'Take everything', () => { const got = robot.takeAll(); if (got.length) toast(`From Buddy: ${got.join(', ')}`); }, !pk.length);
+  if (nx) add(`<b>Upgrade to ${nx.name}</b><br><small class="sub">${nx.note} Needs ${needWords(nx.need, nx.coins)}</small>`, 'Upgrade', () => { if (robot.upgrade()) renderStatus(); }, !canPay(nx.need, nx.coins));
+  else add('<b>Buddy is fully upgraded.</b> <small class="sub">Star Buddy is as good as it gets.</small>');
+}
+const coinIcon = (() => { try { return itemIcon('coin'); } catch (e) { return ''; } })();
+const crates = createCrates({ has: (k) => has(k), take: (k, n) => take(k, n), give: (k, n, q) => give(k, n, q), icon: (k) => icon(k), sfx, addPanel: G.addPanel, openPanel: (id) => openPanel(id), closePanels: () => closePanels(), writeSave: () => writeSave(), coinIcon, track: (e) => G.track(e), points: (n) => G.points && G.points(n) });
 function renderLand() { land.render($('landCanvas')); $('landSub').textContent = `The ground you have explored on ${look.planet.name}. North is up. Showing ${Math.round(256 / land.zoom)} by ${Math.round(256 / land.zoom)} blocks.`; }
 
 function banner(title, sub) {
@@ -903,6 +1224,7 @@ function renderMap() {
   for (const ly of [5, 50]) { const r = 30 + Math.log10(1 + ly) * 70; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke(); x.fillStyle = 'rgba(255,215,176,0.35)'; x.font = '10px monospace'; x.fillText(`${ly} light years`, cx + 4, cy - r - 3); }
   x.font = '12px monospace';
   for (const [k, st] of Object.entries(STARS)) {
+    if (st.wild && !(G.wilds && G.wilds.open())) continue;
     const a = st.ra / 24 * Math.PI * 2 - Math.PI / 2, r = st.ly ? 30 + Math.log10(1 + st.ly) * 70 : 0;
     let px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
     if (st.galaxy) {
@@ -932,7 +1254,8 @@ function renderMap() {
     b.onclick = () => { if (id === here) { landAgain(); return; } flyTo(id); };
     row.appendChild(b); list.appendChild(row);
   }
-  $('mapShip').textContent = `${ENGINE_NAMES[profile.ship.engine]} · fuel tank holds ${TANK_SIZE[profile.ship.tank]} · you have ${has('fuelcell')} fuel cell${has('fuelcell') === 1 ? '' : 's'} (make them in your bag: 4 ice + 1 purple crystal)`;
+  if (G.wilds) G.wilds.mapRows(list, here, (id) => flyTo(id));
+  $('mapShip').textContent = `${ENGINE_NAMES[profile.ship.engine]} · fuel tank holds ${tankSize()} · you have ${has('fuelcell')} fuel cell${has('fuelcell') === 1 ? '' : 's'} (make them in your bag: 4 ice + 1 purple crystal)`;
   const up = $('mapUp'); up.innerHTML = '';
   for (const u of UPGRADES) {
     if (profile.ship[u.id] >= u.level) continue;
@@ -958,12 +1281,14 @@ function travel(dest) {
   state.inv = {}; state.order = []; state.hotbar = Array(9).fill(null);
   if (shipMesh) { scene.remove(shipMesh); shipMesh.geometry.dispose(); shipMesh = null; }
   state.fixed.launch = false; launchT = -1; travelTo = null;
-  world.setStructure(shipBlocks(state.fixed));
+  world.setStructure(shipNow(state.fixed));
   writeSave();
   const p = planetById(dest), st = STARS[starOf(dest)];
   $('travelText').innerHTML = `Flying to <b>${p.name}</b><br><span class="sub">${st.galaxy ? 'The Galaxy drive burns antimatter... 2.5 million light years to the Andromeda galaxy' : st.ly ? st.ly + ' light years' : 'across the Solar System'}</span>`;
   openPanel('travel');
   setTimeout(() => {
+    if (station) { scene.remove(planetBelow); }
+    if (visiting) endVisit();
     applyLook(dest);
     const save = loadSave();
     setupWorld(save, !save);
@@ -979,7 +1304,8 @@ function travel(dest) {
     }
     updateChunks(200);
     closePanels();
-    banner(`Welcome to ${p.name}`, p.blurb); playMusic(p.id);
+    if (!(G.wilds && G.wilds.arrived(p, !save))) banner(`Welcome to ${p.name}`, p.blurb);
+    playMusic(p.id);
     sfx.install();
   }, 2200);
 }
@@ -1238,20 +1564,46 @@ let bookWorld = null;
 function renderBook() {
   const ids = WORLD_ORDER.filter(id => profile.visited[id]);
   if (!bookWorld || (!ids.includes(bookWorld) && bookWorld[0] !== '_')) bookWorld = '_quests';
-  const dq = dailyQuests(), ready = dq.quests.filter(q => q.have >= q.need && !q.claimed).length;
-  $('bookTabs').innerHTML = [['_quests', `Daily quests${ready ? ` (${ready}!)` : ''}`], ['_final', profile.galaxyDone ? 'Final mission ✓' : 'Final mission'], ['_badges', 'Badges'], ['_shop', 'Shop'], ['_pets', 'Pets'], ['_looks', 'Looks'], ['_treasures', `Treasures (${treasures ? treasures.total() : 0}/${ALL_COUNT})`], ...ids.map(id => [id, planetById(id).name])]
+  const dq = dailyQuests(), wk = weeklyJobs(), ready = dq.quests.filter(q => q.have >= q.need && !q.claimed).length + wk.quests.filter(q => q.have >= q.need && !q.claimed).length + (streakInfo().ready ? 1 : 0);
+  const xt = extraTabs.filter(x => !x.show || x.show());
+  $('bookTabs').innerHTML = [['_quests', `Jobs${ready ? ` (${ready}!)` : ''}`], ...xt.map(x => [x.id, x.label()]), ['_final', profile.galaxyDone ? 'Final mission ✓' : 'Final mission'], ['_badges', 'Badges'], ['_shop', 'Shop'], ['_pets', 'Pets'], ['_looks', 'Looks'], ['_treasures', `Treasures (${treasures ? treasures.total() : 0}/${ALL_COUNT})`], ...ids.map(id => [id, planetById(id).name])]
     .map(([id, n]) => `<button class="${id === bookWorld ? 'on' : ''}" data-w="${id}">${n}</button>`).join('');
   $('bookTabs').querySelectorAll('button').forEach(b => b.onclick = () => { bookWorld = b.dataset.w; renderBook(); });
+  const xtab = xt.find(x => x.id === bookWorld);
+  if (xtab) { $('bookList').innerHTML = ''; xtab.render($('bookSum'), $('bookList')); return; }
   if (bookWorld === '_quests') {
-    $('bookSum').textContent = `Three new quests every day. Finish all three for a bonus: 100 coins, a Gem and a Fuel cell. You have ${profile.coins} coins.`;
-    $('bookList').innerHTML = '';
-    dq.quests.forEach((q, i) => {
+    $('bookSum').textContent = `Come back every day for a bigger gift. Three new daily jobs every day, three big weekly jobs every Monday. You have ${profile.coins} coins.`;
+    const L = $('bookList'); L.innerHTML = '';
+    // daily visit streak
+    const st = streakInfo();
+    const head = (t) => { const h = document.createElement('h3'); h.className = 'jobHead'; h.textContent = t; L.appendChild(h); };
+    head(`Daily visit: ${st.ready ? `day ${st.next} is ready!` : `day ${st.n} in a row`}${st.best > 1 ? ` · best ${st.best}` : ''}`);
+    const cal = document.createElement('div'); cal.className = 'streak';
+    const base = Math.floor(((st.ready ? st.next : st.n) - 1) / 7) * 7;
+    for (let d = 1; d <= 7; d++) {
+      const n = base + d, g = streakGift(n), got = n <= st.n && !(st.ready && n >= st.next) || (!st.ready && n <= st.n), now = st.ready && n === st.next;
+      const c = document.createElement('div'); c.className = 'sday' + (got ? ' got' : '') + (now ? ' now' : '') + (d === 7 ? ' big' : '');
+      c.innerHTML = `<b>Day ${n}</b><span>${g.coins} coins</span>${Object.entries(g.items).map(([k, v]) => `<span><img src="${icon(k)}" alt="">${v}</span>`).join('')}`;
+      cal.appendChild(c);
+    }
+    L.appendChild(cal);
+    if (st.ready) { const b = document.createElement('button'); b.textContent = `Open day ${st.next} gift`; b.className = 'jobClaim'; b.onclick = () => { const r = quests.claimStreak(); if (r) { banner(`Daily visit: day ${r.n}!`, `+${r.coins} coins${Object.keys(r.items).length ? ', ' + Object.entries(r.items).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ') : ''}. Come back tomorrow for more.`); writeSave(); } renderBook(); }; L.appendChild(b); }
+    else { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Come back tomorrow to keep your streak. Miss a day and it starts again at day 1.'; L.appendChild(p); }
+    const rows = (list, weekly) => list.quests.forEach((q, i) => {
       const row = document.createElement('div'); row.className = 'quest' + (q.claimed ? ' done' : '');
-      row.innerHTML = `<div>${questText(q)} <small class="sub">${questCoins(q)} coins</small></div><div class="qbar"><i style="width:${q.have / q.need * 100}%"></i></div>`;
+      row.innerHTML = `<div>${questText(q, weekly)} <small class="sub">${questCoins(q, weekly)} coins${weekly ? ' + a Gem' : ''}</small></div><div class="qbar"><i style="width:${q.have / q.need * 100}%"></i></div>`;
       const btn = document.createElement('button'); btn.textContent = q.claimed ? 'Done' : q.have >= q.need ? 'Claim' : `${q.have}/${q.need}`;
-      btn.disabled = q.claimed || q.have < q.need; btn.onclick = () => { quests.claim(i); renderBook(); };
-      row.appendChild(btn); $('bookList').appendChild(row);
+      btn.disabled = q.claimed || q.have < q.need; btn.onclick = () => { if (weekly) quests.claimWeek(i); else quests.claim(i); renderBook(); };
+      row.appendChild(btn); L.appendChild(row);
     });
+    head('Daily jobs · all three: +100 coins, a Gem and a Fuel cell');
+    rows(dq, false);
+    const left = weekEndsIn(), dd = Math.floor(left / 86400000), hh = Math.floor(left / 3600000) % 24;
+    head(`Weekly jobs · new ones in ${dd ? `${dd} day${dd > 1 ? 's' : ''} ` : ''}${hh} hour${hh === 1 ? '' : 's'} · all three: +400 coins, 2 Gems, a Lucky crate`);
+    rows(wk, true);
+    const cr = document.createElement('div'); cr.className = 'quest';
+    cr.innerHTML = `<div><img src="${icon('crate')}" style="width:24px;vertical-align:middle;image-rendering:pixelated" alt=""> Lucky crates: ${has('crate')}</div><div></div>`;
+    const ob = document.createElement('button'); ob.textContent = 'Open crates'; ob.onclick = () => crates.open(); cr.appendChild(ob); L.appendChild(cr);
     return;
   }
   if (bookWorld === '_shop') {
@@ -1273,6 +1625,7 @@ function renderBook() {
     else if (sh.engine < 3) rows.push({ name: 'Star engine (ship)', note: 'Reach TRAPPIST-1e and LHS 1140 b.', cost: 3500, buy: () => { sh.engine = 3; } });
     rows.push({ name: '3 Fuel cells', note: 'Fuel for flying between worlds.', cost: 90, buy: () => { give('fuelcell', 3, true); } });
     rows.push({ name: 'Gem', note: 'Rare and shiny. The Trader pays well, and some upgrades need it.', cost: 150, buy: () => { give('gem', 1, true); } });
+    rows.push({ name: 'Lucky crate', note: 'Spin for a prize. Everything inside can also be won by playing.', cost: CRATE_COINS, buy: () => { give('crate', 1, true); setTimeout(() => crates.open(), 50); } });
     for (const r of rows) {
       const row = document.createElement('div'); row.className = 'quest' + (r.cost == null ? ' done' : '');
       row.innerHTML = `<div>${r.name} <small class="sub">${r.note}</small></div><div><small class="sub">${r.cost == null ? 'Maxed' : r.cost + ' coins'}</small></div>`;
@@ -1356,17 +1709,16 @@ function renderBook() {
     return;
   }
   if (bookWorld === '_badges') {
-    const got = BADGES.filter(x => profile.badges && profile.badges[x.id]).length;
-    $('bookSum').textContent = `${got} of ${BADGES.length} badges. Each one gives 50 coins.`;
-    $('bookList').innerHTML = BADGES.map(x => { const on = profile.badges && profile.badges[x.id]; return `<div class="badge ${on ? 'got' : ''}"><i>${on ? '★' : '?'}</i><div><b>${x.name}</b><br><small class="sub">${x.note}</small></div></div>`; }).join('');
+    $('bookList').innerHTML = '';
+    G.badges.render($('bookSum'), $('bookList'));
     return;
   }
   const w = bookWorld, b = profile.book[w] || {};
   const rows = [];
   const rare = ['crystal', ...RARE_OF[w]];
   for (const k of rare) rows.push([k, ITEMS[k].name, 'Rare find']);
-  for (const [k, f] of Object.entries(FINDS)) if (f.worlds === 'all' || f.worlds.includes(w)) rows.push([k, f.name, 'Friendly find']);
-  if (FINDS.fish.worlds.includes(w)) rows.push(['goldfish', 'Golden ice fish', 'Very rare find']);
+  for (const [k, f] of Object.entries(FINDS)) if (f.worlds === 'all' || f.worlds.includes(baseOf(w))) rows.push([k, f.name, 'Friendly find']);
+  if (FINDS.fish.worlds.includes(baseOf(w))) rows.push(['goldfish', 'Golden ice fish', 'Very rare find']);
   rows.push(['wreck', 'Buried wreck', 'Old supply box']);
   rows.push(['trader', 'Trader', 'Visitor']);
   rows.push(['trap', 'Spike trap', 'A creature stepped on your trap']);
@@ -1384,6 +1736,7 @@ function renderBook() {
 // ---------------- panels and pointer lock ----------------
 let dragMode = false, lockFails = 0;
 const panels = ['signPanel', 'landPanel', 'villagePanel', 'brewPanel', 'stovePanel', 'prizePanel', 'teamPanel', 'setPanel', 'chatPanel', 'giftPanel', 'buildPanel', 'homePanel', 'adPanel', 'rigPanel', 'bag', 'shipPanel', 'pause', 'win', 'title', 'beaconPanel', 'forgePanel', 'boxPanel', 'shopPanel', 'mapPanel', 'bookPanel', 'fallPanel', 'rewardPanel', 'travel', 'fbPanel'];
+panels.push(...extraPanels); extraPanels.push = (...ids) => panels.push(...ids);
 const panelOpen = () => panels.some(id => !$(id).classList.contains('hide'));
 function requestLock() {
   if (dragMode) return;
@@ -1472,6 +1825,8 @@ const turn = (dx, dy) => {
 window.addEventListener('keydown', (e) => {
   if (!playing) return;
   if (chat && chat.typing) return;
+  if (G.photo && G.photo.on) { if (G.photo.key(e.code)) e.preventDefault(); return; }
+  if (e.code === 'KeyP' && !panelOpen() && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { G.photo.toggle(true); return; }
   if (e.target && e.target.id === 'signText') { if (e.code === 'Enter') signs.save(); else if (e.code === 'Escape') closePanels(); return; }
   if (e.code === 'KeyM' && launchT < 0) { if (!$('landPanel').classList.contains('hide')) closePanels(); else if (!panelOpen()) openPanel('landPanel'); return; }
   if (e.code === 'Escape') {
@@ -1525,7 +1880,7 @@ window.addEventListener('blur', () => { keys.clear(); mouse.left = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
   initAudio();
-  if (!playing || panelOpen()) return;
+  if (!playing || panelOpen() || (G.photo && G.photo.on)) return;
   if (!dragMode && !document.pointerLockElement) { requestLock(); return; }
   if (dragMode) { mouse.downAt = [e.clientX, e.clientY, e.button, performance.now()]; mouse.dragged = false; }
   if (e.button === 0) mouse.left = true;
@@ -1676,7 +2031,7 @@ function updateDig(dt) {
   if (!mouse.left || !hit || panelOpen() || launchT >= 0) { dig.on = false; dig.p = 0; crackBox.visible = false; dig.denied = false; return; }
   const b = BLOCKS[hit.id];
   if (!dig.on || dig.x !== hit.x || dig.y !== hit.y || dig.z !== hit.z) Object.assign(dig, { x: hit.x, y: hit.y, z: hit.z, p: 0, hitT: 0, on: true, denied: false });
-  if (!b.breakable) { crackBox.visible = false; return; }
+  if (!b.breakable || visiting) { crackBox.visible = false; if (visiting && !dig.denied) { dig.denied = true; toast('You are visiting. Nothing can be dug here.'); } return; }
   const tier = creative() ? 9 : toolTier();
   if (tier < b.tier) {
     if (!dig.denied) { dig.denied = true; sfx.deny(); toast(`You need ${toolForTier(b.tier)} to dig ${b.name.toLowerCase()}`); }
@@ -1711,6 +2066,8 @@ function updateDig(dt) {
     bits.burst(hit.x, hit.y, hit.z, colorsOf(hit.id));
     sfx.break(b.time > 1.5);
     if (b.item) give(b.item, 1);
+    if (b.item && events.double()) give(b.item, 1, true);
+    juice.broke(hit.id, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
     if (hit.id === B.SOIL) farm.soilGone(hit.x, hit.y, hit.z);
     if (b.loot) openSupply();
     if (hit.id === B.RIG) { const st = removeRig(look.planet.id, hit.x, hit.y, hit.z); for (const it in st) give(it, st[it], true); markSeen(); toast('You picked up the rig and everything it dug.'); }
@@ -1719,7 +2076,7 @@ function updateDig(dt) {
     if (b.item && (ITEMS[b.item].rare || b.item === 'crystal') && note(look.planet.id, b.item)) {
       toast(`New in your book: ${ITEMS[b.item].name}!${ITEMS[b.item].rare ? ' The Trader pays well for it.' : ''}`);
     }
-    state.stats.mined++; G.track('mine');
+    state.stats.mined++; G.track('mine'); if (b.item && ['ice', 'iron', 'crystal', 'gold'].includes(b.item)) G.track('dig_' + b.item);
     { const lk = hooks.dug(); if (lk) { toast(lk); sfx.coin(); bits.burst(hit.x, hit.y, hit.z, GOLDS); } }
     if (!inCamp && treasures) treasures.dug(hit.id);
     dig.on = false; dig.p = 0; crackBox.visible = false;
@@ -1742,8 +2099,12 @@ function openSupply() {
   if (!inCamp && treasures) setTimeout(() => treasures.box(), 2800);
 }
 function useAction() {
+  if (visiting) { toast('You are visiting. Nothing can be built or used here.'); return; }
+  if (photo.on) return;
   if (launchT >= 0) return;
   if (mach.riding()) { mach.getOff(); return; }
+  if (!inCamp && !team) for (const f of useHooks) if (f()) return;
+  if (state.hotbar[state.sel] === 'lock' && has('lock') && raiders.useLock(hit)) return;
   { const h = state.hotbar[state.sel];
     if (h && has(h) > 0 && ITEMS[h].hold && !(aim && aim.t < 4 && (!hit || aim.t < hit.t))) {
       if (h === 'rod') { mach.useRod(rayO, fwd, hit); return; }
@@ -1783,6 +2144,7 @@ function useAction() {
   if (BLOCKS[hit.id].ship) { if (inCamp) { toast('This ship stays in the Friends\' camp. To go back to your worlds, use Pick another world in the pause menu.'); return; } openPanel('shipPanel'); return; }
   if (inCamp && BLOCKS[hit.id].use === 'beacon') { toast('No waves in the Friends\' camp. It is a safe place to build together.'); return; }
   const use = BLOCKS[hit.id].use;
+  if (!inCamp) for (const f of blockUseHooks) if (f(hit, use)) return;
   if (use === 'beacon' && creative()) { toast('No waves in Creative mode. Play in Survival or Hardcore to fight them.'); return; }
   if (use === 'beacon') { openPanel('beaconPanel'); return; }
   if (use === 'stove') { openPanel('stovePanel'); return; }
@@ -1864,7 +2226,8 @@ function covered() {
 const FILM = params.has('film');
 const nextFrame = () => { if (!FILM) requestAnimationFrame(frame); };
 function frame(filmDt, noDraw) {
-  const dt = FILM ? (filmDt || 1 / 24) : Math.min(0.05, clock.getDelta());
+  const rawDt = FILM ? (filmDt || 1 / 24) : Math.min(0.05, clock.getDelta());
+  const dt = G.juice ? G.juice.scale(rawDt) : rawDt;
   if (FILM) clock.elapsedTime += dt;
   if (chat) chat.update(dt);
   tmTick(dt, playing);
@@ -1892,7 +2255,7 @@ function frame(filmDt, noDraw) {
   }
 
   // camera
-  camera.position.set(player.pos.x, player.pos.y + EYE + (player.rover ? 0.35 : 0), player.pos.z);
+  camera.position.set(player.pos.x, player.pos.y + EYE + (player.rover ? 0.35 : 0) + (mounts.riding ? 1.1 : 0), player.pos.z);
   if (launchT >= 0 && shipMesh) {
     // watch the ship go
     const target = shipMesh.position.clone().add(new THREE.Vector3(4.5, 2.5, 2.5));
@@ -1905,6 +2268,7 @@ function frame(filmDt, noDraw) {
   }
   if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 1.5); }
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  if (G.photo && G.photo.on) G.photo.camera(camera, rawDt);
   camera.updateMatrixWorld();
   updateHeld(dt);
 
@@ -1948,6 +2312,7 @@ function frame(filmDt, noDraw) {
     else if (!b.breakable) txt += ' · too hard to dig';
     $('target').innerHTML = says(txt);
   } else { outline.visible = false; $('target').textContent = ''; }
+  if (playing && !inCamp && !team) for (const f of hintHooks) { const h = f(); if (h) { $('target').textContent = h; outline.visible = false; break; } }
   updateDig(dt);
 
   // ship launch
@@ -1982,7 +2347,7 @@ function frame(filmDt, noDraw) {
 
   // light, sky, day and night, waves, finds
   adv.update(dt);
-  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
+  if (playing) { updateHome(dt); farm.update(dt); mach.update(dt); vill.update(dt); if (!inCamp && !station && !visiting) herd.update(dt); signs.update(dt); sling.update(dt); if (!inCamp && !station && !visiting) robot.update(dt); for (const f of frameHooks) f(dt); if (!inCamp && !team) land.update(dt); updateFx(dt); if (!creative() && !inCamp) farm.hungerTips(); }
   sky.position.copy(camera.position);
   lavaSea.update(dt, camera.position);
   updateLooks(dt);
@@ -2013,7 +2378,7 @@ function frame(filmDt, noDraw) {
       $('compass').querySelector('.arrow').style.transform = `rotate(${-rel}rad)`;
       $('shipDist').textContent = `${Math.round(dist)} m`;
     }
-    const below = groundAbove();
+    const below = station || visiting ? 0 : groundAbove();
     $('depth').classList.toggle('hide', below < 2);
     $('depth').textContent = `${below} blocks down`;
     $('upBtn').classList.toggle('hide', below < 3 || panelOpen() || player.fly);
@@ -2027,7 +2392,7 @@ function frame(filmDt, noDraw) {
   }
   if (showFps) { fpsT += dt; fpsN++; if (fpsT > 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsT)} fps`; fpsT = 0; fpsN = 0; } }
 
-  if (!noDraw) { if (useGlow()) { setupGlow(); composer.render(); } else renderer.render(scene, camera); }
+  if (!noDraw) { if (useGlow()) { setupGlow(); composer.render(); } else renderer.render(scene, camera); if (G.photo && G.photo.on) G.photo.capture(renderer.domElement); }
   nextFrame();
 }
 
@@ -2035,6 +2400,11 @@ function frame(filmDt, noDraw) {
 // ---------------- status: health, air, coins, wave, lost bag ----------------
 let statusT = 0;
 function renderStatus() {
+  { const line = [playing && !inCamp && !team && !station && !visiting ? statusHooks.map(f => f()).filter(Boolean).join(' · ') : '', playing && !visiting && G.social ? G.social.status() : ''].filter(Boolean).join(' · ');
+    $('newsLine').textContent = line; $('newsLine').classList.toggle('hide', !line); }
+  { const bb = $('bossBar'), e = playing && adv.enemies.find(x => (x.boss || x.mini) && x.hp > 0);
+    bb.classList.toggle('hide', !e);
+    if (e) { $('bossName').textContent = e.name; $('bossFill').style.width = `${Math.max(0, e.hp / e.max * 100)}%`; } }
   $('hpFill').style.width = `${state.hp / MAX_HP * 100}%`;
   $('airFill').style.width = `${state.air / MAX_AIR * 100}%`;
   $('airFill').classList.toggle('low', state.air < 25);
@@ -2090,6 +2460,7 @@ function updateHeld(dt) {
 }
 
 // ---------------- picking a world ----------------
+bootWilds();
 let picked = 'mars';
 try { picked = planetById(localStorage.getItem(LAST_KEY) || 'mars').id; } catch (e) { }
 if (PLANETS.some(p => p.id === params.get('world'))) picked = params.get('world');
@@ -2100,6 +2471,7 @@ const unlocked = (id) => id === 'mars' || !!profile.visited[id];
 function renderWorlds() {
   const box = $('worlds'); box.innerHTML = '';
   for (const p of PLANETS) {
+    if (p.wild && !profile.visited[p.id]) continue;
     const w = worldParams(p.id);
     const b = document.createElement('button');
     b.className = 'world' + (p.id === picked ? ' on' : '');
@@ -2174,6 +2546,8 @@ function start() {
   renderFree();
   if (creative()) setTimeout(() => banner('Creative mode', 'Every block is in your bag (' + (TOUCH ? 'Bag' : 'E') + '), as many as you like. Digging is instant. ' + (TOUCH ? 'Tap Fly to fly.' : 'Press G to fly.')), 400);
   else if (hardcore() && !state.stats.time) setTimeout(() => banner('Hardcore', 'One life. If you fall, this world is gone. Good luck!'), 400);
+  else if (!creative() && streakInfo().ready && profile.visit && profile.visit.n) setTimeout(() => toast(`Your day ${streakInfo().next} visit gift is ready! Open it in your book (${TOUCH ? 'Book' : 'B'}), Jobs page.`), 2500);
+  for (const f of startHooks) f();
   friends.where(picked);
   $('hud').classList.remove('hide');
   $('touch').classList.add('on');
@@ -2198,7 +2572,7 @@ function applyTeamShip(d) {
   if (!state || !team) return;
   let changed = false;
   for (const p of PARTS) if (d[p.id] && !state.fixed[p.id]) { state.fixed[p.id] = true; changed = true; toast(`Your team fitted the ${p.name}!`); }
-  if (changed) { world.setStructure(shipBlocks(state.fixed)); sfx.install(); renderGoal(); writeSave(); }
+  if (changed) { world.setStructure(shipNow(state.fixed)); sfx.install(); renderGoal(); writeSave(); }
 }
 async function enterTeamMode(code, worldId, isNew = false) {
   writeSave();
@@ -2209,7 +2583,7 @@ async function enterTeamMode(code, worldId, isNew = false) {
   SAVE_KEY = saveKey(`team-${code}`);
   setupWorld(loadSave());
   closePanels(false);
-  const res = await friends.enterCamp({ room: `team-${code}`, coll: `team/${code}/chunks`, info: `team/${code}/info`, onInfo: (id, d) => { if (!team || team !== me) return; if (id === 'ship') applyTeamShip(d); else if (id === 'world' && d.w && d.w !== team.world) { if (team.ready) moveTeam(d.w); else team.moveTo = d.w; } }, max: 3, where: worldId });
+  const res = await friends.enterCamp({ room: `team-${code}`, coll: `team/${code}/chunks`, info: `team/${code}/info`, onInfo: (id, d) => { if (!team || team !== me) return; if (id === 'ship') applyTeamShip(d); else if (id === 'raid') G.social.onTeamRaid(d); else if (id === 'world' && d.w && d.w !== team.world) { if (team.ready) moveTeam(d.w); else team.moveTo = d.w; } }, max: 3, where: worldId });
   if (team !== me) return;
   me.ready = true;
   if (me.moveTo && res !== 'full') { moveTeam(me.moveTo); return; }
@@ -2335,7 +2709,7 @@ function renderLevel() {
 }
 function openPrizes() { if (launchT < 0 && !race.active) openPanel('prizePanel'); }
 $('prizeBtn').onclick = openPrizes;
-quests = createQuests({ toast: (t) => toast(t), banner: (a, b) => banner(a, b), give: (k, n) => give(k, n, true), sfx });
+quests = createQuests({ toast: (t) => toast(t), banner: (a, b) => banner(a, b), give: (k, n) => give(k, n, true), sfx, points: (n) => season.add(n) });
 
 // ---- getting out of deep holes
 let upTold = false;
@@ -2426,7 +2800,7 @@ function finalLine() {
 }
 function renderMission() {
   const el = $('mission');
-  if (!playing || inCamp || race.active || !state) { el.classList.add('hide'); return; }
+  if (!playing || inCamp || station || visiting || race.active || !state) { el.classList.add('hide'); return; }
   let txt, head;
   if (findT > 0) { head = 'Going home'; txt = 'Follow the green arrows to your ship.'; }
   else if (!state.won) {
@@ -2593,12 +2967,12 @@ function updateLooks(dt) {
   if (look.terrain.lava && playing && player.pos.y + 0.3 < lavaSea.level && !profile.free && !creative()) { lavaT -= dt; if (lavaT <= 0) { lavaT = 0.6; adv.hurt(2, 'lava'); } }
 }
 let lavaT = 0;
-// ---- seeing yourself: the camera sits just over your right shoulder, so you watch your pilot dig,
-// fight and walk. Y (or View on phones) switches to looking through your eyes and back.
+// ---- the camera: you look through your pilot's eyes (the classic view, the default since Version 40).
+// Y (or View on phones) moves the camera over your right shoulder so you watch your pilot dig, fight and walk.
 const eyeV = new THREE.Vector3();      // where your eyes are
 const rayO = new THREE.Vector3();      // where the aim line starts (the camera)
 let rayT0 = 0;                         // how far along the aim line your eyes are
-let behind = params.has('eyes') ? false : settings.view !== 'eyes';
+let behind = params.has('eyes') ? false : params.has('shoulder') || settings.view === 'behind';
 let body = null, bodySuit = null, camDist = 4.1, digPh = 0, fightT = 0, digPose = 0;
 function toggleView() {
   if (!playing || race.active) return;
@@ -2606,7 +2980,8 @@ function toggleView() {
   toast(behind ? `Camera over your shoulder. ${TOUCH ? 'Tap View' : 'Press Y'} to look through your eyes.` : `Looking through your eyes. ${TOUCH ? 'Tap View' : 'Press Y'} to see yourself again.`);
 }
 const camR = new THREE.Vector3(), camWant = new THREE.Vector3(), camTo = new THREE.Vector3();
-function showingBody() { return behind && playing && launchT < 0 && !race.active; }
+function showingBody() { return (behind || photoBody) && playing && launchT < 0 && !race.active; }
+let photoBody = false;
 // move the camera back over the shoulder, never through walls
 function placeCam(dt, dir) {
   rayO.copy(eyeV); rayT0 = 0;
@@ -2667,7 +3042,7 @@ function updateBody(dt) {
   if (!show) return;
   const rig = body.userData.rig;
   const sp = Math.hypot(player.vel.x, player.vel.z);
-  body.position.set(player.pos.x, player.pos.y + (player.rover ? 0.45 : 0), player.pos.z);
+  body.position.set(player.pos.x, player.pos.y + (player.rover ? 0.45 : 0) + (mounts.riding ? 1.1 : 0), player.pos.z);
   body.rotation.y = player.yaw + Math.PI;
   animate(body, clock.elapsedTime, player.rover ? 0 : Math.min(1, sp / 4));
   // what is in your hand: your weapon when fighting, your best digging tool the rest of the time
@@ -2755,6 +3130,7 @@ function updateGuide(dt, ev) {
 }
 // ---- music: each world has its own feel
 const MOODS = { mars: 'warm', moon: 'calm', europa: 'ice', proxima: 'warm', trappist1e: 'calm', lhs1140b: 'dark', glass: 'ice', tide: 'calm', ring: 'warm', camp: 'calm', race: 'race' };
+aliasable(MOODS);
 let moodNow = null;
 function playMusic(where) { applySettings(); const m = MOODS[where] || 'calm'; if (m === moodNow) { startMusic(); return; } moodNow = m; setMood(m); restartMusic(); }
 // ---- settings
@@ -2781,7 +3157,7 @@ function unlockAll() {
   profile.rover = true; profile.scanner = Math.max(1, profile.scanner || 0);
   profile.coins += 5000; document.body.classList.add('hasrover');
   saveProfile();
-  if (state && !state.won) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; world.setStructure(shipBlocks(state.fixed)); }
+  if (state && !state.won) { state.fixed = { patch: true, engine: true, fueltank: true, computer: true, launch: false }; state.won = true; state.arrived = true; world.setStructure(shipNow(state.fixed)); }
   give('fuelcell', 12, true); give('gem', 5, true); give('scale', 3, true);
   // enough of each special mineral to try every final mission forge step
   for (const [k, n] of Object.entries({ iron: 12, yellowstone: 3, glass: 6, sand: 8, salt: 6, ice: 12, blackrock: 8, gold: 4, crystal: 6, gem: 2, antimatter: 2 })) if (ITEMS[k]) give(k, n, true);
@@ -2804,11 +3180,13 @@ function renderSettings() {
     + row('Sound effects', pct('sound')) + row('Music', pct('music'))
     + row('Picture', '<div>' + ['low', 'normal', 'high'].map(q => `<button class="${settings.quality === q ? 'on' : ''}" data-q="${q}">${{ low: 'Fast', normal: 'Normal', high: 'Far view' }[q]}</button>`).join('') + '</div>')
     + row(TOUCH ? 'Look speed' : 'Mouse speed', `<input type="range" min="30" max="250" value="${Math.round(settings.mouse * 100)}" data-k="mouse">`)
+    + row('Game feel', '<div>' + [['shake', 'Screen shake'], ['slow', 'Slow motion'], ['sparkle', 'Ore sparkle']].map(([k, n]) => `<button data-feel="${k}" class="${G.feel(k) ? 'on' : ''}">${n}</button>`).join('') + '</div>')
     + (TEST_BUILD ? '' : `<h3 class="testh">Try everything</h3><p class="sub">For testing: opens all nine worlds, fixes your ship, fits the Galaxy drive and gives every suit and the best gear.</p>`
     + row('Unlock', `<div><button data-t="all">${profile.testAll ? 'Unlocked ✔ (give again)' : 'Unlock everything'}</button></div>`)
     + row('Jump to wave', `<div>${[10, 20, 30, 40, 49].map(n => `<button data-w="${n}">${n === 49 ? 'Dragon (50)' : n + 1}</button>`).join('')}</div>`))
     + (TEST_BUILD ? `<h3 class="testh">Tell us what you think</h3>` + row('Feedback', '<div><button id="fbOpen2">Give feedback</button></div>') : '');
   $('setBody').querySelectorAll('input').forEach(i => i.oninput = () => { const k = i.dataset.k, v = +i.value / 100; settings[k] = k === 'sound' ? v * 0.7 : v; applySettings(); saveSettings(); });
+  $('setBody').querySelectorAll('button[data-feel]').forEach(b => b.onclick = () => { settings.feel = settings.feel || {}; settings.feel[b.dataset.feel] = !G.feel(b.dataset.feel); saveSettings(); renderSettings(); });
   $('setBody').querySelectorAll('button[data-q]').forEach(b => b.onclick = () => { settings.quality = b.dataset.q; applySettings(); saveSettings(); renderSettings(); });
   const ub = $('setBody').querySelector('button[data-t]'); if (ub) ub.onclick = () => { unlockAll(); renderSettings(); };
   const fb2 = $('fbOpen2'); if (fb2) fb2.onclick = () => openFeedback();
@@ -2817,6 +3195,8 @@ function renderSettings() {
 }
 $('setBtn').onclick = () => { closePanels(false); openPanel('setPanel'); };
 $('setBtn2').onclick = () => openPanel('setPanel');
+$('photoBtn').onclick = () => { closePanels(false); setTimeout(() => G.photo.toggle(true), 50); };
+$('tPhoto').addEventListener('click', (e) => { e.preventDefault(); G.photo.toggle(true); });
 applySettings();
 $('campBtn').onclick = () => { closePanels(false); enterCampMode(); };
 $('newBtn').onclick = () => {
@@ -2827,7 +3207,8 @@ if (FILM) frame(); else requestAnimationFrame(frame);
 
 // hooks for automated testing and screenshots
 window.__game = {
-  signs, land, sling,
+  wilds, PLANETS, planetById, worldParams, G, mounts, merchant, raiders, rival, hatchery, ruins, events, season,
+  signs, land, sling, robot, crates, extraTabs, frameHooks, renderBook, setBookTab: (t) => { bookWorld = t; }, shipyard, enterStation, leaveStation, get station() { return station; }, get shipMesh() { return shipMesh; }, renderShip, tankSize, social, juice, photo, badges, settings, BADGES, sfx, track: (e, n) => G.track(e, n), visitBase, leaveVisit, get visiting() { return visiting; },
   get world() { return world; }, get player() { return player; }, get state() { return state; },
   THREE, scene, camera, renderer, give, make: (out) => make(RECIPES.find(r => r.out === out)), install, launch, landAgain, openPanel, closePanels: () => closePanels(false),
   start: () => { playing = true; $('hud').classList.remove('hide'); $('touch').classList.add('on'); for (const p of panels) $(p).classList.add('hide'); renderHotbar(); renderGoal(); },
@@ -2853,7 +3234,7 @@ $('fbClose').onclick = () => closePanels();
 $('fbBtn').onclick = () => openFeedback();
 if (TEST_BUILD) {
   $('fbBtn').classList.remove('hide');
-  tmVisit('V33');
+  tmVisit('V40');
   let asked = false, playedS = 0;
   setInterval(() => {
     if (!playing || !state || inCamp || race.active || profile.testAll) return;

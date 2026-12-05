@@ -218,6 +218,7 @@ export class World {
 
   generate(cx, cz) {
     const data = new Uint8Array(CS * CS * H);
+    if (this.T.void) return this.finish(data, cx, cz);    // space station: nothing but what is built
     const n = this.noise, T = this.T, O = this.O;
     for (let lx = 0; lx < CS; lx++) for (let lz = 0; lz < CS; lz++) {
       const x = cx * CS + lx, z = cz * CS + lz;
@@ -317,6 +318,9 @@ export class World {
         put(rx - 2, ry + 2, rz - 1, B.SHIPDARK);
       }
     }
+    return this.finish(data, cx, cz);
+  }
+  finish(data, cx, cz) {
     // villages and anything else laid over the land
     if (this.decorate) this.decorate(this, cx, cz, (x, y, z, id) => { if (y > 0 && y < H && Math.floor(x / CS) === cx && Math.floor(z / CS) === cz) data[idx(x - cx * CS, y, z - cz * CS)] = id; });
     // the ship

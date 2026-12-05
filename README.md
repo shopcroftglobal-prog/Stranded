@@ -3,6 +3,58 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 40: your own planet
+
+- **Wild space.** Visit all six starting worlds (Mars, the Moon, Europa, Proxima b, TRAPPIST-1e and LHS 1140 b) and wild space opens on the star map: five made-up planets nobody owns yet, each with its own land, colours, sky and ore. Flying there needs the Star engine.
+- **Conquer a planet.** Land on an unclaimed planet, open the book on the Planets page and press Claim this planet. Beat three waves of guardians (the last has a big Planet guardian) and the planet is yours: +500 coins, 2 Gems and the gold badge Planet owner.
+- **Planet maker.** Name your planet and shape it from scratch: kind of land (red desert, grey craters, cracked ice, fire hills, rocky shores, frozen canyons, crystal peaks, ocean islands or golden dunes), ground colour, sky colour, what hangs in the sky (moons, huge rings, a galaxy), mountains from flat to huge, water or lava seas, gravity, which rare ore and how much. A little picture shows it before you save; press Save my planet to land again and see it.
+- **Classic camera.** The game starts in first person again, looking through your pilot's eyes. Press **Y** (or **View** on phones) for the over-the-shoulder camera; the game remembers your choice.
+- **Your base, shared.** Build your base there with a Home flag as usual. Online, press Share my planet: other pilots see it on their star map, fly there, mine it, fight its waves and walk around your base, all with your colours. Offline, Dash's planet Sunny Rock and Nova's Pink Peaks are always there to visit (badge: Space tourist).
+
+## New in Version 39: game feel, badges and photo mode
+
+- **Game feel**: time slows right down for a moment when a dragon falls (a shorter slow motion for big bosses), there is a tiny pause when a creature is knocked out, the view kicks and shakes on big hits, and rare ore (Gold, Purple crystal, Salt...) **sparkles and chimes** when it comes into view and when you dig it out. Each one can be turned off in Settings, Game feel.
+- **More badges**: 20 new ones for everything from Versions 34 to 39 (Robot pal, Rider, Night watch, Faster than Dash, Dragon keeper, Ruin explorer, Up above, Raid breaker, Photographer...), now in **bronze, silver and gold**. Each still gives 50 coins.
+- **Pilot card** (book, Badges page): your best numbers and up to **3 badges you pick to show off**. They also appear next to your name on the leaderboards.
+- **Photo mode** (P, the Photo button, or the pause menu): the game holds still and the screen is cleared. Drag (or use the arrow keys) to swing the camera around your pilot and the mouse wheel to zoom. Pick a look (Warm, Cool, Black and white, Bright, Old photo) and a frame (Photo card or Film strip), then press Space or Take photo to save a picture.
+
+## New in Version 38: playing with others
+
+Everything is on the book's new **Friends** page. In the online game (the Claude link) it uses the game's own shared store, the same one the Friends' camp uses. Offline (or in the public test build) it still works: computer pilots, travelling traders and your own clan stand in for other players. No new server is used.
+
+- **Leaderboards**: top pilots for Waves cleared, Dragons beaten, Season points and Coins, with clan tags.
+- **Clans**: start one for 200 coins, or join one with its 5-letter code (up to 20 pilots). Everything you do earns clan points for the week. Reach the weekly goal together and everyone opens a **clan chest** (300 coins, a Lucky crate and a Gem). Offline, your clan is you and Buddy.
+- **Player market**: put up to 6 things from your bag up for sale at your own price (it shows a fair price), buy what others sell, and collect your coins when something sells. Offline, travelling traders (Old Fen, Rusty Jo and Captain Lark) sell new things every hour and buy yours if the price is fair.
+- **Base visits**: share your base (everything near your Home flag) and visit other pilots' bases to look around and leave a like. Visiting is look only: nothing can be dug or built. **Dash's camp** is always there to visit, even offline.
+- **Raids**: in a team world (Team play on the title screen) anyone can start a **team raid**: creatures attack your shared base for everyone at once, and beating them gives coins, a Lucky crate and a Gem. On your own you can fight a smaller practice raid.
+
+## New in Version 37: ship builder and your own space station
+
+- **Ship builder** (book, Ship builder page, or the button in your ship): once your ship is fixed, design your own on a grid with two decks. Parts: Hull, Engine, Cockpit window, Cargo hold, Fuel tank, Wing and Light, each with its own cost and weight. Engines push and everything has weight, so the speed stars show how well it flies. Fast ships use 1 or 2 fewer fuel cells per trip, each Fuel tank holds 1 more fuel cell (up to 3), and each Cargo hold stores 4 kinds of things. A ship needs a window, an engine, and every part touching another. You only pay for parts you did not pay for before. A 3D picture spins as you build, and once you build it, your design is the ship standing by your landing spot and the one that takes off.
+- **Cargo hold**: things you put in your ship's cargo hold travel with you to every world. Walk up to your ship to put things in or take them out.
+- **Space station**: make a **Station kit** in your bag (12 Metal sheets, 4 Purple crystal, 2 Gems, 2 Fuel cells). Then open your ship and pick **Fly up to your station**: a big metal deck high above the world, with the planet far below. No monsters and no waves, low gravity, a **free fuel cell every day**, and room to build out as far as you like (fall off and your suit pulls you back). Your ship docks there, so you can fly from the station to any world on the star map, or fly back down.
+
+## New in Version 36: sky events, old ruins and the season road
+
+- **Sky events** every few minutes: **Gold meteor rain** (glowing rocks fall and leave Gold, Purple crystal or a Gem; don't stand under them), **Solar storm** (for a minute every block you dig counts double, but air runs out twice as fast outside), **Cargo pod** (a pod crashes nearby; reach the blue light within 90 seconds for its loot) and **Find swarm** (lots of friendly finds at once). The top right shows how long is left.
+- **Old ruins** under the ground on every world. The first one is about 110 blocks west of the ship (the top right shows the way). Go down the stairs, jump the **spike pit**, get past the **dart walls**, then press the **Sun, Moon and Star switches** in the order the old carvings above them show. Wrong order and they reset. The gate opens to a treasure room with two **Old chests** (coins, Gold, Gems, sometimes a Lucky crate or an Old key). Ruin walls cannot be dug through.
+- **Season road** (book, Season page): a free prize road that starts over every month with a new name (December is Snow season). Everything you do earns season points; every 100 points opens the next of 30 prizes, with Lucky crates every 5 and Dragon scales at 10 and 20. (Only the free road. A paid road would need a payment service, so it is not built.)
+
+## New in Version 35: merchant ship, night raiders, rides, Dash and baby dragons
+
+- **Merchant ship**: a travelling shop lands near your home (or ship) for 4 minutes, every 25 minutes of real time. The top right shows when it comes next. It sells rare things (Dragon scales, Star shards, Moon pearls, Lucky crates, Gems, Saddles, Box locks...) and pays double for one kind of thing each visit.
+- **Night raiders**: at night (in a storm on worlds with no night) small gangs sneak in and steal from your Storage boxes. Catch them before they get away to get your things back. A **Box lock** (bag: 1 Metal sheet, 1 Gold makes 2) keeps them out; Spike traps and Buddy on guard help too.
+- **Rides**: every world has its own creature: Sand lizard (Mars), Moon goat, Ice whale (Europa), Ember goat (Proxima b), Sea glider (TRAPPIST-1e), Rock beetle (LHS 1140 b), Glass deer, Tide turtle and Ring bird. Feed it its favourite food a few times to tame it, make a **Saddle** (3 Metal sheets, 4 Rock), then Use it to climb on. Runners are fast, goats jump high, whales, gliders and birds float down slowly.
+- **Dash, the rival pilot**: every few minutes Dash lands, points at a fallen cargo pod (a gold light in the sky) and races you to it. Get there first for coins, a Gem and more.
+- **Baby dragons**: beat a world's dragon to get its egg (always the first time). Put it in the nest on the book's Dragons page; it hatches after 10 minutes of play. Baby dragons fly with you and puff flames at creatures. Collect all nine.
+
+## New in Version 34: jobs, big bosses, Buddy and lucky crates
+
+- **Jobs** (book, B, first page): a **daily visit** gift that grows every day you come back in a row (day 7 gives 2 Gems and a Lucky crate, then it repeats; miss a day and it starts again), three **daily jobs** (now also "Dig 50 Ice", "Win a Star Kart race", "Cook 3 meals" and more) and three bigger **weekly jobs** that change every Monday (each pays coins and a Gem; all three pay 400 coins, 2 Gems and a Lucky crate).
+- **Big bosses** at waves 10, 20, 30 and 40, each with its own trick: **Chomper** glows, then charges; **Boulder** breaks into smaller rollers as you hit it; **Spit mother** spits five at once and calls her young; **Night wing** swoops and calls its flock. A boss health bar shows at the top. Each one drops coins and a Lucky crate.
+- **Buddy, your helper robot** (book, Buddy page): build it (6 Metal sheets, 3 Purple crystals, a Gem, 100 coins) or win wave 20. Give it a job: **Follow me** (lights the dark, zaps creatures that get close), **Dig** (flies to ore near you, digs it and keeps it in its own pack; it keeps digging while the game is closed) or **Guard home** (circles your Home flag or the ship and zaps everything that comes near). Upgrade it 4 times up to Star Buddy: faster digging, a bigger pack, a stronger zap.
+- **Lucky crates**: win them from bosses, weekly jobs and your daily visit, or buy one in the Shop for 150 coins. Opening one spins a strip of prizes that slows to a stop. Everything in a crate can also be won by playing; the odds are shown on the crate.
+
 ## New: see your pilot dig
 
 The camera now sits just over your pilot's right shoulder, so you watch them walk, swing their pickaxe or drill (it is in their hand) and fight. Each chop lands as the chips fly. The aim is still the cross in the middle of the screen, and you reach as far as before. Press **Y** (or **View** on phones) to look through your eyes instead; the game remembers your choice. Add `?eyes` to the link to start that way.

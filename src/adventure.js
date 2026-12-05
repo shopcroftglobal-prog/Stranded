@@ -1,5 +1,6 @@
 // Everything that happens after you land: health and air, day and night, storms,
 // waves of creatures, dragons, friendly finds, the Trader, the scanner and your lost bag.
+import { aliasable, baseOf } from './planets.js';
 import * as THREE from 'three';
 import { B, BLOCKS, ITEMS } from './blocks.js';
 import { ENEMIES, BIG, makeEnemy, animateEnemy } from './enemies.js';
@@ -21,6 +22,7 @@ export const STAGES = [
 export const stageOf = (n) => STAGES[Math.min(4, Math.floor((n - 1) / 10))];
 // real day length (scaled down). Worlds that always face their star have no night.
 const DAY = { mars: 14 * 60, moon: 30 * 60, europa: 16 * 60, glass: 12 * 60, tide: 16 * 60, ring: 10 * 60 };
+aliasable(DAY);
 export const DRAGONS = {
   mars: { name: 'Dust dragon', hp: 420, speed: 3.0, special: 'gust', says: 'The Dust dragon comes out of the storm!' },
   moon: { name: 'Crater dragon', hp: 460, speed: 2.6, special: 'leap', says: 'The Crater dragon leaps down from the crater rim!' },
@@ -32,6 +34,7 @@ export const DRAGONS = {
   tide: { name: 'Wave dragon', hp: 880, speed: 3.2, special: 'dive', says: 'The sea boils. The Wave dragon is here!' },
   ring: { name: 'Gold dragon', hp: 960, speed: 3.0, special: 'gust', says: 'A shadow falls across the ring. The Gold dragon comes down!' },
 };
+aliasable(DRAGONS);
 
 // Friendly finds: where they live and what they give
 export const FINDS = {
@@ -47,6 +50,13 @@ export const FINDS = {
   bunny: { name: 'Crater bunny', make: () => makeCraterBunny('grey'), worlds: ['moon'], w: 4, speed: 2.6, says: 'The Crater bunny dug up 2 Orange glass for you!' },
   robot: { name: 'Lost robot', make: () => makeLostRobot('rusty'), worlds: 'all', w: 0.6, speed: 0.7, says: 'You fixed the Lost robot with a Metal sheet. It gave you a Gem and 60 coins!' },
   ray: { name: 'Sky ray', make: () => makeSkyRay('sea'), worlds: ['trappist1e'], w: 2, speed: 2.5, fly: true, says: 'The Sky ray dropped a treasure box!' },
+};
+// Big bosses at waves 10, 20, 30 and 40: each has its own name and its own trick
+export const MINI = {
+  10: { name: 'Chomper', type: 'biter', move: 'charge', says: 'Chomper is coming! When it glows, it charges. Step aside!' },
+  20: { name: 'Boulder', type: 'roller', move: 'split', says: 'Boulder rolls in! Hit it hard and it breaks into smaller rollers.' },
+  30: { name: 'Spit mother', type: 'spitter', move: 'fan', says: 'Spit mother is here! She spits five at once and calls her young.' },
+  40: { name: 'Night wing', type: 'bat', move: 'swarm', says: 'Night wing blots out the sky! It swoops and calls its flock.' },
 };
 export const RARE_OF = { mars: [], moon: ['glass'], europa: ['salt'], proxima: ['gold'], trappist1e: [], lhs1140b: ['gold'], glass: ['gold'], tide: ['gold'], ring: ['gold'] };
 
@@ -105,6 +115,7 @@ export function createAdventure(G) {
     const dmg = plain ? n : Math.max(0.5, n * (1 - sh) * tough * G.diff().dmg);
     S().hp = Math.max(0, S().hp - dmg);
     sinceHurt = 0; flashT = 0.35; sfx.hurt();
+    if (G.onHurt) G.onHurt(dmg, why);
     if (S().hp <= 0) fall(why);
   }
   function heal(n) { S().hp = Math.min(MAX_HP, S().hp + n); }
@@ -125,7 +136,7 @@ export function createAdventure(G) {
     const cold = 1 + Math.max(0, -temp - 40) / 100;           // colder worlds use up air faster
     const stormy = s.storm && s.storm.on && outside() ? 2 : 1;
     if (airSource) s.air = Math.min(MAX_AIR, s.air + 30 * dt);
-    else if (!G.easy && !G.calm() && !G.fxOn('air')) s.air = Math.max(0, s.air - (MAX_AIR / 300) * cold * stormy * G.diff().air * dt);
+    else if (!G.easy && !G.calm() && !G.fxOn('air')) s.air = Math.max(0, s.air - (MAX_AIR / 300) * cold * stormy * G.diff().air * (G.airMul ? G.airMul() : 1) * dt);
     if (s.air <= 0) { hurtCD -= dt; if (hurtCD <= 0) { hurtCD = 1; hurt(1, 'air'); } }
     // food: about 18 minutes from full to empty (faster when you run or fight)
     if (s.food == null) s.food = MAX_FOOD;
@@ -316,6 +327,7 @@ export function createAdventure(G) {
       for (const [k, n] of Object.entries(got)) G.give(k, n, true);
       if (rnd() < 0.25) G.give('gem', 1, true);
       profile.coins += bonus; saveProfile();
+      G.track('impcamp');
       sfx.win(); G.banner('Imp camp cleared!', `Treasure: ${bonus} coins and ${Object.entries(got).map(([k, n]) => n + ' ' + ITEMS[k].name).join(', ')}.`);
       burst(c.x, c.y + 1, c.z, 0xffd060);
       removeCamp(c, false);
@@ -345,6 +357,7 @@ export function createAdventure(G) {
       cd: 1 + rnd(), shotCD: 2 + rnd() * 2, stuck: 0, far: 0, flies: !!m.userData.flies, kb: V(), wave: !opts.visitor,
       special: 5, hidden: 0, glow: 0,
     };
+    if (big && MINI[opts.n] && !opts.visitor) { e.mini = MINI[opts.n]; e.name = e.mini.name; e.hp = e.max = hp * 1.4; e.baseSpeed = e.speed; e.special = 4; }
     if (boss && W() === 'europa') { e.pos.y -= 4; e.rise = 4; }
     enemies.push(e);
     return e;
@@ -372,7 +385,8 @@ export function createAdventure(G) {
     wave = { n, todo: waveList(n), spawnT: 1.5, again };
     G.closePanels();
     if (n === LAST_WAVE) { sfx.roar(); G.banner(DRAGONS[W()].name, DRAGONS[W()].says); }
-    else { sfx.wave(); G.banner(`Wave ${n}`, BIG[n] ? `A big one is coming: ${('Big ' + ENEMIES[BIG[n]].name.toLowerCase())}!` : `${stageOf(n).name} · ${wave.todo.length} creatures`); }
+    else if (MINI[n]) { sfx.roar(); G.banner(`Wave ${n}: ${MINI[n].name}`, MINI[n].says); }
+    else { sfx.wave(); G.banner(`Wave ${n}`, `${stageOf(n).name} · ${wave.todo.length} creatures`); }
   }
   function failWave() {
     for (const e of enemies.filter(e => e.wave)) removeEnemy(e);
@@ -429,6 +443,7 @@ export function createAdventure(G) {
       items.scale = 1;
       if (!again) items.trophy = 1;
       note(id, 'dragon');
+      if (G.onDragon) G.onDragon(id, again);
       lines.unshift(`You beat the ${DRAGONS[id].name}!`);
       if (!again) lines.push('Use the Dragon scale to make a stronger engine and fly to new stars.');
     }
@@ -453,7 +468,53 @@ export function createAdventure(G) {
       note(W(), e.boss ? 'dragon' : (e.big ? 'big-' : '') + e.type);
       if (!e.wave && !e.camp) { profile.coins += 2; saveProfile(); }
       if (e.camp) impDown(e);
+      if (e.mini) miniDown(e);
+      if (G.onKill) G.onKill(e);
       removeEnemy(e);
+    }
+  }
+  function miniDown(e) {
+    const n = wave ? wave.n : 10, coins = Math.round(40 * (n / 10) * power());
+    profile.coins += coins; saveProfile();
+    G.give('crate', 1, true);
+    G.track('boss');
+    note(W(), 'mini-' + e.type);
+    sfx.win(); G.banner(`You beat ${e.mini.name}!`, `Boss prize: ${coins} coins and a Lucky crate. Finish the wave to clear it.`);
+  }
+  // the big bosses' tricks
+  function miniSpecial(e, dt, me) {
+    const m = e.mini.move;
+    e.special -= dt;
+    if (m === 'charge') {
+      if (e.tele > 0) { e.tele -= dt; e.glow = 0.5; if (e.tele <= 0) { e.dash = 1.1; e.speed = e.baseSpeed * 4.5; sfx.roar(); } return; }
+      if (e.dash > 0) { e.dash -= dt; if (rnd() < 0.5) burst(e.pos.x, e.pos.y + 0.3, e.pos.z, 0xb09070); if (e.dash <= 0) { e.speed = e.baseSpeed; e.special = 5 + rnd() * 2; } return; }
+      if (e.special <= 0) { e.tele = 0.9; G.toast('Chomper is about to charge!'); }
+    } else if (m === 'split') {
+      const f = e.hp / e.max;
+      if (!e.split1 && f < 0.6) { e.split1 = true; for (let k = 0; k < 2; k++) spawnEnemy('roller', { n: wave ? wave.n : 20, spot: { x: e.pos.x + (k ? 2 : -2), y: e.pos.y, z: e.pos.z } }); G.toast('Boulder cracks! Two rollers break off.'); burst(e.pos.x, e.pos.y + 1, e.pos.z, 0x9a8a80, 4); }
+      if (!e.split2 && f < 0.3) { e.split2 = true; for (let k = 0; k < 3; k++) spawnEnemy('roller', { n: wave ? wave.n : 20, spot: { x: e.pos.x + (k - 1) * 2, y: e.pos.y, z: e.pos.z + 2 } }); G.toast('Boulder cracks again!'); burst(e.pos.x, e.pos.y + 1, e.pos.z, 0x9a8a80, 4); }
+      if (e.special <= 0) { e.special = 6; e.speed = e.baseSpeed * 3; e.roll = 1.4; }
+      if (e.roll > 0) { e.roll -= dt; if (e.roll <= 0) e.speed = e.baseSpeed; }
+    } else if (m === 'fan') {
+      if (e.special <= 0) {
+        e.special = 3.5;
+        const from = e.pos.clone().setY(e.pos.y + e.m.userData.height * 1.8);
+        const to = V(me.x, me.y + 1.1, me.z).sub(from); const base = Math.atan2(to.x, to.z), len = Math.hypot(to.x, to.z), up = to.y / Math.max(1, len);
+        for (let k = -2; k <= 2; k++) {
+          const a = base + k * 0.22, v = V(Math.sin(a), up, Math.cos(a)).normalize().multiplyScalar(12);
+          shots.push({ p: from.clone(), v, dmg: 1.6 * power(), life: 3.5, mesh: shotMesh(0xb0ff7a) });
+        }
+        sfx.shoot();
+      }
+      if (!e.called && e.hp / e.max < 0.5) { e.called = true; for (let k = 0; k < 2; k++) spawnEnemy('spitter', { n: wave ? wave.n : 30 }); G.toast('Spit mother calls her young!'); }
+    } else if (m === 'swarm') {
+      if (e.special <= 0) {
+        e.special = 7;
+        const bats = enemies.filter(x => x.type === 'bat' && !x.mini && x.wave).length;
+        if (bats < 5) { for (let k = 0; k < 2; k++) spawnEnemy('bat', { n: wave ? wave.n : 40, spot: { x: e.pos.x + (rnd() - 0.5) * 4, y: e.pos.y + 1, z: e.pos.z + (rnd() - 0.5) * 4 } }); G.toast('Night wing calls its flock!'); }
+        e.speed = e.baseSpeed * 3.2; e.swoop = 1.2; sfx.roar();
+      }
+      if (e.swoop > 0) { e.swoop -= dt; if (e.swoop <= 0) e.speed = e.baseSpeed; }
     }
   }
   // what is under the crosshair: a creature, a find, the trader
@@ -567,7 +628,7 @@ export function createAdventure(G) {
       const ud = e.m.userData;
       let moving = 0;
       // a Shelter (home level 2) keeps night creatures out
-      if (!e.wave && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
+      if (!e.wave && !e.raider && !e.teamRaid && hm.lv >= 1 && hm.inside(e.pos.x, e.pos.z)) { burst(e.pos.x, e.pos.y + 0.6, e.pos.z, 0xffd060); removeEnemy(e); continue; }
       if (e.hidden > 0) {
         e.hidden -= dt;
         if (e.hidden <= 0) { e.m.visible = true; G.shake(0.4); sfx.roar(); for (let k = 0; k < 10; k++) burst(e.pos.x + (rnd() - 0.5) * 3, e.pos.y + 1, e.pos.z + (rnd() - 0.5) * 3, 0xbfe3f5); }
@@ -601,7 +662,8 @@ export function createAdventure(G) {
           if (e.aggro && dMe > 28) e.aggro = false;
           if (e.aggro) moving = moveWalker(e, dt, me, keep);
           else { const h = e.camp; const dh = Math.hypot(h.x - e.pos.x, h.z - e.pos.z); moving = dh > 2.5 ? moveWalker(e, dt, V(h.x, h.y, h.z), 1.5) : 0; if (!moving) e.m.rotation.y += dt * 0.3; }
-        } else moving = moveWalker(e, dt, me, keep);
+        } else if (e.goal) { const gl = e.goal(e); moving = moveWalker(e, dt, gl, gl === me ? keep : 0.4); }
+        else moving = moveWalker(e, dt, me, keep);
       }
       // spike traps hurt creatures that walk on them
       if (!e.flies && !e.boss) {
@@ -617,11 +679,12 @@ export function createAdventure(G) {
       e.cd -= dt;
       const flat = Math.hypot(me.x - e.pos.x, me.z - e.pos.z), dy = me.y - e.pos.y;
       const reach = ud.radius + (e.boss ? 1.6 : 0.9);
-      if ((!e.camp || e.aggro) && flat < reach && dy > -2.5 && dy < (e.boss ? 6 : 2) && e.cd <= 0) { e.cd = e.boss ? 1.6 : 1.1; hurt(e.hit, 'creature'); }
+      if ((!e.camp || e.aggro) && flat < reach && dy > -2.5 && dy < (e.boss ? 6 : 2) && e.cd <= 0) { e.cd = e.boss ? 1.6 : 1.1; hurt(e.hit * (e.dash > 0 ? 1.6 : 1), 'creature'); if (e.dash > 0) { const k = V(me.x - e.pos.x, 0, me.z - e.pos.z).normalize(); G.player.vel.x += k.x * 10; G.player.vel.z += k.z * 10; G.player.vel.y += 3; G.shake(0.3); } }
       if (ENEMIES[e.type]?.shoots && !e.boss) {
         e.shotCD -= dt;
         if (e.shotCD <= 0 && flat < 18) { e.shotCD = 2.6; fire(e, e.pos.clone().setY(e.pos.y + ud.height * 0.8), 1.5 * power(), 0x9fe8ff); }
       }
+      if (e.mini) miniSpecial(e, dt, me);
       if (e.boss) {
         dragonSpecial(e, dt, me);
         e.shotCD -= dt;
@@ -637,8 +700,8 @@ export function createAdventure(G) {
       if (e.glow > 0) e.glow -= dt;
       // keep them near you
       // stuck in a hole (or up on a ledge) right next to you where nobody can reach: hop out nearby
-      if (!e.flies && !e.boss && Math.abs(dy) > 1.8 && flat < 8) { e.low = (e.low || 0) + dt; if (e.low > 3) { const s2 = ringSpot(4, 7); e.pos.set(s2.x, s2.y, s2.z); e.vy = 0; e.low = 0; burst(s2.x, s2.y + 0.5, s2.z, 0xd8c8b0); } } else e.low = 0;
-      if (flat > 45 && !e.camp) { e.far += dt; if (e.far > 6) { const s = ringSpot(14, 20); e.pos.set(s.x, s.y, s.z); e.far = 0; } } else e.far = 0;
+      if (!e.flies && !e.boss && !e.raider && Math.abs(dy) > 1.8 && flat < 8) { e.low = (e.low || 0) + dt; if (e.low > 3) { const s2 = ringSpot(4, 7); e.pos.set(s2.x, s2.y, s2.z); e.vy = 0; e.low = 0; burst(s2.x, s2.y + 0.5, s2.z, 0xd8c8b0); } } else e.low = 0;
+      if (flat > 45 && !e.camp && !e.raider) { e.far += dt; if (e.far > 6) { const s = ringSpot(14, 20); e.pos.set(s.x, s.y, s.z); e.far = 0; } } else e.far = 0;
       e.m.position.copy(e.pos);
       if (e.boss) animate(e.m, t, moving); else animateEnemy(e.m, t, moving);
       const pulse = e.glow > 0 ? 1 + Math.min(1, e.glow) * 0.08 : 1;
@@ -676,7 +739,7 @@ export function createAdventure(G) {
     const id = W(), s = S();
     const deep = P().y < surface(P().x, P().z) - 6;
     return Object.entries(FINDS).filter(([k, f]) => {
-      if (f.worlds !== 'all' && !f.worlds.includes(id)) return false;
+      if (f.worlds !== 'all' && !f.worlds.includes(baseOf(id))) return false;
       if (f.storm && !(s.storm && s.storm.on)) return false;
       if (f.dark && !isDark()) return false;
       if (f.deep && !deep) return false;
@@ -849,6 +912,7 @@ export function createAdventure(G) {
     t += dt;
     attackCD = Math.max(0, attackCD - dt);
     flashT = Math.max(0, flashT - dt);
+    if (G.station && G.station()) return;      // up in your space station: no sky changes, no creatures, no air loss
     updateSky(dt);
     if (!G.active()) return;
     updateAir(dt);
@@ -856,7 +920,7 @@ export function createAdventure(G) {
     updateCamps(dt);
     updateFinds(dt);
     updateTrader(dt);
-    updateBuddy(dt);
+    if (!G.robotOwnsBuddy) updateBuddy(dt);
     updateScan(dt);
     updateLost(dt);
   }
@@ -879,7 +943,7 @@ export function createAdventure(G) {
   }
 
   return {
-    update, reset, attack, strike, pick, scan, startWave, canStart, sleep, hurt, heal, catchFind,
+    update, reset, attack, strike, pick, groundAt, surface, ringSpot, shotMesh, shots, burst, power, chest, hurtMe: hurt, scan, startWave, canStart, sleep, hurt, heal, catchFind,
     sunDir, get daylight() { return daylight; }, isDark, get camps() { return camps; }, campSoon: () => { campT = 0; },
     get wave() { return wave; }, get enemies() { return enemies; }, get finds() { return finds; },
     get flash() { return flashT; }, weapon, spawnEnemy, spawnFind,

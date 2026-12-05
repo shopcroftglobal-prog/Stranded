@@ -1,5 +1,6 @@
 // The unfriendly creatures that come in waves. Our own designs, built from boxes
 // painted pixel by pixel like everything else (1 pixel = 1/16 of a block).
+import { aliasable } from './planets.js';
 import * as THREE from 'three';
 import { hashf as hash } from './noise.js';
 
@@ -50,6 +51,7 @@ const SKIN = {
   tide: { a: '#2a6a8a', b: '#d8e8f0', eye: '#ffe060' },
   ring: { a: '#8a6418', b: '#e8c878', eye: '#ff4a2a' },
 };
+aliasable(SKIN);
 const skinOf = (w) => SKIN[w] || SKIN.mars;
 
 function biter(w) {
@@ -192,3 +194,5 @@ export function animateEnemy(m, t, moving) {
     rig.body.position.y = 0.4 + Math.sin(t * 4) * 0.1;
   }
 }
+
+export { box as pixelBox, at as pixelAt };
