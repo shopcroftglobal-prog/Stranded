@@ -6,7 +6,9 @@ const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');
 const OUT = path.resolve(__dirname, '../film');
-const FR = OUT + '/tour';
+const FR = OUT + '/' + (process.env.NAME || 'tour');   // frames, one folder per run so parts can film side by side
+const MAXX = +(process.env.MAXX || 99), HOLDX = +(process.env.HOLDX || 1);   // top speed, and how much longer still pictures stay
+const PART = process.env.PART ? JSON.parse(process.env.PART) : null;   // {n, of, title, sub, next}
 const FPS = +(process.env.FPS || 12);
 const FROM = +(process.env.FROM || 0), TO = +(process.env.TO || 99);
 fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR, { recursive: true });
@@ -113,9 +115,10 @@ const DIRECTOR = () => {
   const grab = async () => { const r = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80, optimizeForSpeed: true }); fs.writeFileSync(`${FR}/${String(n++).padStart(6, '0')}.jpg`, Buffer.from(r.data, 'base64')); };
   const ev = (f, a) => p.evaluate(f, a);
   // hold the picture still (title cards, open pages): one render, then copies of it
-  const hold = async (sec) => { await ev(() => __game.frame(1 / 24)); await grab(); const last = `${FR}/${String(n - 1).padStart(6, '0')}.jpg`; for (let i = 1; i < Math.round(sec * FPS); i++) fs.copyFileSync(last, `${FR}/${String(n++).padStart(6, '0')}.jpg`); };
+  const hold = async (sec) => { sec *= HOLDX; await ev(() => __game.frame(1 / 24)); await grab(); const last = `${FR}/${String(n - 1).padStart(6, '0')}.jpg`; for (let i = 1; i < Math.round(sec * FPS); i++) fs.copyFileSync(last, `${FR}/${String(n++).padStart(6, '0')}.jpg`); };
   // play the game for `sec` seconds of video; `x` times normal speed
   const play = async (sec, x = 1, until) => {
+    if (x > MAXX) { sec *= x / MAXX; x = MAXX; }
     const steps = Math.max(1, Math.round(x * 24 / FPS));
     await ev((x) => __D.speed(x > 1.01 ? `▶▶ ${x}x` : ''), x);
     for (let i = 0; i < Math.round(sec * FPS); i++) {
@@ -125,8 +128,9 @@ const DIRECTOR = () => {
     }
     await ev(() => __D.speed(''));
   };
-  const card = async (title, sub, sec = 3.5, small) => { await ev(() => { __D.cap(''); __D.tag(''); }); await ev(([a, b, c]) => __D.card(a, b, c), [title, sub, small]); await hold(sec); await ev(() => __D.uncard()); };
-  const cap = (s) => ev((s) => __D.cap(s), s);
+  const card = async (title, sub, sec = 3.5, small) => { CAPS.push({ t: +(n / FPS).toFixed(2), s: title + '. ' + sub, card: true }); await ev(() => { __D.cap(''); __D.tag(''); }); await ev(([a, b, c]) => __D.card(a, b, c), [title, sub, small]); await hold(sec); await ev(() => __D.uncard()); };
+  const CAPS = [];   // when each caption appears, for the voiceover
+  const cap = (s) => { if (s) CAPS.push({ t: +(n / FPS).toFixed(2), s }); return ev((s) => __D.cap(s), s); };
   const tag = (s) => ev((s) => __D.tag(s), s);
   const beh = (name, a) => ev(([n, a]) => __D.set(n, a), [name, a || {}]);
   const book = async (tab, sub, sec = 4.5, setup) => { await ev(([tab, sub]) => { const g = __game; __D.closeAll(); if (sub) g.social.setSub(sub); g.setBookTab(tab); g.openPanel('bookPanel'); g.renderBook(); }, [tab, sub]); if (setup) await ev(setup); await hold(sec); await ev(() => __D.closeAll()); };
@@ -144,7 +148,7 @@ const DIRECTOR = () => {
   const SCENES = [
     // 0 ---------------------------------------------------------------- title + Mars
     async () => {
-      await card('Stranded', 'A 10 minute tour of everything in the game, sped up. A bot plays, the captions explain.', 5, 'VERSION 40 · THE TOUR');
+      if (!PART) await card('Stranded', 'A 10 minute tour of everything in the game, sped up. A bot plays, the captions explain.', 5, 'VERSION 40 · THE TOUR');
       await card('1 · Stranded on Mars', 'You crash on Mars with a broken ship. Dig, craft the parts, fix the ship.', 3.5, 'CHAPTER');
       await tag('Mars · fix the ship');
       await cap('The arrow at the top shows where to dig next. Hold the mouse to dig, blocks go into your bag.');
@@ -392,11 +396,14 @@ const DIRECTOR = () => {
   ];
   // a scene filmed on its own starts with the ship fixed
   const prep = () => ev(() => { const g = __game; if (g.state.won) return; for (const p of ['patch', 'engine', 'fueltank', 'computer']) g.state.fixed[p] = true; g.state.won = true; g.state.arrived = true; g.renderGoal(); });
+  if (PART) { await ev(() => __D.speed('')); await card('Stranded', PART.sub, 6, `THE TOUR · PART ${PART.n} OF ${PART.of}`); await card(PART.title, PART.what, 4, `PART ${PART.n}`); }
   for (scene = FROM; scene <= Math.min(TO, SCENES.length - 1); scene++) {
     if (scene > 0) await prep();
     try { await SCENES[scene](); } catch (e) { console.log('SCENE ERROR', scene, e.message); errs.push(`scene ${scene}: ${e.message}`); await ev(() => { __D.set(null); __D.uncard(); __D.closeAll(); }).catch(() => { }); }
     log(`scene ${scene} done`);
   }
+  if (PART && PART.next) await card(`Next: Part ${PART.n + 1}`, PART.next, 5, 'THE TOUR');
+  fs.writeFileSync(`${OUT}/${process.env.NAME || 'tour'}-captions.json`, JSON.stringify(CAPS, null, 1));
   console.log('ERR', errs.join('\n') || 'none');
   await browser.close();
   const name = process.env.NAME || 'tour';
