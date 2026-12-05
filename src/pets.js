@@ -86,7 +86,7 @@ export function createPets(G) {
       if (gift.item) G.give(gift.item, gift.n);
       if (gift.coins) G.addCoins(gift.coins);
       if (gift.air) G.fillAir();
-      G.sfx.coin();
+      G.sfx.voice('pet'); G.sfx.coin();
       G.toast(`Your ${name} ${gift.text}!`);
       saveProfile();
     }

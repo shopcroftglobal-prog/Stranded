@@ -32,7 +32,7 @@ export function createHerd(G) {
     if (list().length >= MAX) { G.toast(`Your home is full: ${MAX} tamed friends is the most.`); return true; }
     G.take(item, 1);
     list().push({ kind: fd.kind, baby: 0, love: 0, gift: 0 });
-    G.sfx.catch(); G.track('tame'); G.note('tamed_' + fd.kind);
+    G.sfx.voice('animal'); G.sfx.catch(); G.track('tame'); G.note('tamed_' + fd.kind);
     G.toast(`You tamed a ${FINDS[fd.kind].name}! It went to live at your home. Feed two of them ${ITEMS[fav].name.toLowerCase()} for a baby.`);
     return true;
   }
@@ -108,13 +108,13 @@ export function createHerd(G) {
     if (a.baby) { G.toast(`This baby ${name} is still growing. ${Math.ceil(a.baby / 60)} minute${a.baby > 60 ? 's' : ''} to go.`); return; }
     if (item !== fav) { G.toast(`Your ${name} likes ${ITEMS[fav].name.toLowerCase()}. Hold some and Use to feed it.`); return; }
     if (a.love) { G.toast(`This ${name} is already looking for a partner.`); return; }
-    G.take(item, 1); a.love = LOVE; G.sfx.pop();
+    G.take(item, 1); a.love = LOVE; G.sfx.eat();
     const mate = list().find(b => b !== a && b.kind === a.kind && b.love && !b.baby);
     if (mate) {
       if (list().length >= MAX) { G.toast(`Your home is full: ${MAX} is the most.`); return; }
       a.love = 0; mate.love = 0;
       list().push({ kind: a.kind, baby: GROW, love: 0, gift: 0 });
-      G.sfx.catch(); G.track('breed'); G.note('baby_' + a.kind);
+      G.sfx.voice('animal'); G.sfx.hatch(); G.track('breed'); G.note('baby_' + a.kind);
       G.banner(`A baby ${name}!`, 'It will grow up in about 5 minutes, then bring presents like the others.');
     } else G.toast(`Your ${name} is in love! Feed another ${name} within 30 seconds.`);
   }

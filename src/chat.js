@@ -91,7 +91,7 @@ export function createChat(ctx) {
     const name = await nameOf(m);
     if (hidden(k)) return;
     addLine({ id, key: k, peer: m.peer, by: m.by, name, text: c.text, me: false, k: d.k === 'v' ? 'v' : 't', w: String(d.w || ''), at: now });
-    if (ctx.sfx && ctx.sfx.pickup) ctx.sfx.pickup();
+    if (ctx.sfx) (ctx.sfx.chat || ctx.sfx.pickup)();
     if (opts.read && tts && d.w === ctx.place()) tts.add([{ text: `${name} says: ${c.text}` }]).catch(() => {});
     ctx.bubble && ctx.bubble(k, m.peer, c.text);
   }

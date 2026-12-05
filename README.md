@@ -3,6 +3,16 @@
 Your ship came down hard. Pick a real world to crash on, dig, make tools, build the four missing parts and fly away.
 
 
+## New in Version 41: sound everywhere
+Every sound is made by the game itself (src/audio.js), in its own style: no sound files.
+- **World sounds** for each planet: Mars wind in gusts and hissing sand, the Moon's quiet suit breathing, Europa's cracking ice and deep hum, crackling heat and bubbling lava on Proxima b, rain, waves and birds on TRAPPIST-1e, big slow waves on LHS 1140 b, ringing crystals on the Glass world, an ocean on Tide, a humming ring, birds at the Friends' camp, machines on your space station. Storms, rain and thunder, crickets at night, drips in caves, and everything goes dull under water.
+- **Blocks sound like what they are made of** when you dig, place and walk on them (rock, sand, dirt, ice, glass, metal, wood, brick).
+- **Creatures**: every find, fighting creature, tame animal and villager has its own call, heard from where it is (left or right, near or far). Each dragon has its own roar, wing beats and fireballs.
+- **Engines**: Rover, Star Kart, boats and carts (clack-clack on the rails), wind when you fall or fly fast.
+- **Everything else**: forge hammer, eating, drinking, cooking, farming, fishing, doors, gates, levers, star jumps and landings, low-air beeps, a heartbeat when hurt badly, badges, photo shutter, chat, menu taps and page turns.
+- **Settings** has three sliders: Music, Effects and World sounds. On phones the sound pauses when the game is hidden and plays even with the silent switch on (iPhone).
+- Tests: `node test/sound.js` checks every sound really makes a sound; `node test/filmsound.js` films a short video with sound (film/sounds.mp4).
+
 ## New in Version 40: your own planet
 
 - **Wild space.** Visit all six starting worlds (Mars, the Moon, Europa, Proxima b, TRAPPIST-1e and LHS 1140 b) and wild space opens on the star map: five made-up planets nobody owns yet, each with its own land, colours, sky and ore. Flying there needs the Star engine.

@@ -287,7 +287,7 @@ export function createRace(env) {
     if (!inp.gas && k.v > top) k.v -= 30 * dt;
     k.v = Math.max(-10, Math.min(k.v, top + 2));
     // drifting: hold drift while turning, let go for a boost
-    if (inp.drift && Math.abs(inp.steer) > 0.2 && k.v > 14 && !k.drift) { k.drift = Math.sign(inp.steer); k.charge = 0; k.hop = 0.25; }
+    if (inp.drift && Math.abs(inp.steer) > 0.2 && k.v > 14 && !k.drift) { k.drift = Math.sign(inp.steer); k.charge = 0; k.hop = 0.25; if (k.me && sfx.skid) sfx.skid(); }
     if (k.drift && (!inp.drift || k.v < 10)) {
       if (k.charge > 1.6) { k.boost = Math.max(k.boost, 1.3); if (k.me) sfx.shoot(); }
       else if (k.charge > 0.8) { k.boost = Math.max(k.boost, 0.7); if (k.me) sfx.shoot(); }
@@ -594,6 +594,7 @@ export function createRace(env) {
       $('rBig').textContent = countdown > 0 ? (n <= 3 ? n : '') : 'GO!';
       if (countdown <= 0) { state = 'race'; sfx.cleared(); setTimeout(() => { if ($('rBig').textContent === 'GO!') $('rBig').textContent = ''; }, 800); }
     }
+    if (me && sfx.loop) sfx.loop('kart', state === 'race' || state === 'count', state === 'count' ? 0.05 : Math.min(1, Math.abs(me.v) / 40 + (me.boost > 0 ? 0.2 : 0)));
     if (state === 'race' || state === 'done') {
       raceT += dt;
       const inp = {
@@ -688,7 +689,7 @@ export function createRace(env) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   function leave() {
-    active = false; state = 'off'; ui.classList.add('hide'); keys.clear();
+    active = false; state = 'off'; if (sfx.loop) sfx.loop('kart', false); ui.classList.add('hide'); keys.clear();
     for (const k of Object.keys(tin)) tin[k] = 0;
     if (online) { online = null; }
     ready = false; lobbyOn = false; setPresence({ rid: null, k: null, b: null });

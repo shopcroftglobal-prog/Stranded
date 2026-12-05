@@ -461,10 +461,10 @@ export function createAdventure(G) {
     if (!e.boss) e.kb.copy(away).multiplyScalar(e.big ? 2 : 6);
     burst(e.pos.x, e.pos.y + e.m.userData.height * 0.6, e.pos.z, e.boss ? 0xffd060 : 0xff6040);
     e.glow = 0.15;
-    sfx.thud();
+    sfx.enemyHit(e.type);
     if (e.hp <= 0) {
       for (let k = 0; k < (e.boss ? 8 : 2); k++) burst(e.pos.x + (rnd() - 0.5), e.pos.y + e.m.userData.height * rnd(), e.pos.z + (rnd() - 0.5), 0xffffff);
-      sfx.pop();
+      sfx.enemyDie(e.type, e.boss);
       note(W(), e.boss ? 'dragon' : (e.big ? 'big-' : '') + e.type);
       if (!e.wave && !e.camp) { profile.coins += 2; saveProfile(); }
       if (e.camp) impDown(e);
@@ -618,7 +618,7 @@ export function createAdventure(G) {
     const me = V(P().x, P().y + 1.1, P().z);
     const v = me.clone().sub(from).normalize().multiplyScalar(speed);
     shots.push({ p: from.clone(), v, dmg, life: 3.5, mesh: shotMesh(col) });
-    sfx.shoot();
+    if (e && e.boss) sfx.fireball(); else sfx.shoot();
   }
 
   function updateEnemies(dt) {

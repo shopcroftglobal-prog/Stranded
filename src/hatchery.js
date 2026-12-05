@@ -39,7 +39,7 @@ export function createHatchery(G, adv) {
     const d = D(), w = d.nest.world;
     d.babies[w] = { name: BABY_NAMES[w] || 'Baby', at: Date.now() };
     d.nest = null; d.out = w; saveProfile();
-    sfx.win(); G.banner(`${BABY_NAMES[w]} hatched!`, `A baby ${ITEMS[EGG(w)].name.replace(' egg', '')} is flying with you. Pick who comes along on the Dragons page.`);
+    sfx.hatch(); setTimeout(() => sfx.win(), 700); G.banner(`${BABY_NAMES[w]} hatched!`, `A baby ${ITEMS[EGG(w)].name.replace(' egg', '')} is flying with you. Pick who comes along on the Dragons page.`);
     G.track('hatch'); G.note('baby');
   }
   function choose(w) { D().out = w; saveProfile(); }
